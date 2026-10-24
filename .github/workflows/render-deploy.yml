@@ -102,14 +102,19 @@ jobs:
             -d @- << 'EOF'
           {
             "envVars": [
-              {"key": "DB_HOST", "value": "aws-0-us-west-1.pooler.supabase.com"},
-              {"key": "DB_PORT", "value": "6543"},
-              {"key": "DB_NAME", "value": "postgres"},
-              {"key": "DB_USER", "value": "postgres.jqmhbycvcgbraerdystn"},
-              {"key": "DB_PASSWORD", "value": "frfCN5B2N4Pz0Ex1"},
+              {"key": "DB_HOST", "value": "${{ secrets.DB_HOST }}"},
+              {"key": "DB_PORT", "value": "${{ secrets.DB_PORT }}"},
+              {"key": "DB_NAME", "value": "${{ secrets.DB_NAME }}"},
+              {"key": "DB_USER", "value": "${{ secrets.DB_USER }}"},
+              {"key": "DB_PASSWORD", "value": "${{ secrets.DB_PASSWORD }}"},
+              {"key": "JWT_SECRET", "value": "${{ secrets.JWT_SECRET }}"},
+              {"key": "EXECUTION_PROVIDER", "value": "judge0"},
+              {"key": "JUDGE0_BASE_URL", "value": "${{ secrets.JUDGE0_BASE_URL }}"},
+              {"key": "JUDGE0_API_KEY", "value": "${{ secrets.JUDGE0_API_KEY }}"},
+              {"key": "CORS_ALLOWED_ORIGINS", "value": "${{ secrets.CORS_ALLOWED_ORIGINS }}"},
+              {"key": "SENDGRID_API_KEY", "value": "${{ secrets.SENDGRID_API_KEY }}"},
               {"key": "MAIL_USERNAME", "value": "${{ secrets.MAIL_USERNAME }}"},
               {"key": "MAIL_PASSWORD", "value": "${{ secrets.MAIL_PASSWORD }}"},
-              {"key": "JWT_SECRET", "value": "${{ secrets.JWT_SECRET }}"},
               {"key": "SPRING_PROFILES_ACTIVE", "value": "prod"}
             ]
           }
@@ -126,7 +131,7 @@ jobs:
             -d @- << 'EOF'
           {
             "envVars": [
-              {"key": "VITE_API_BASE_URL", "value": "https://codingjudge-backend.onrender.com/api"}
+              {"key": "VITE_API_BASE_URL", "value": "${{ secrets.VITE_API_BASE_URL }}"}
             ]
           }
           EOF
