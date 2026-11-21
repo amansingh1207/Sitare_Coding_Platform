@@ -1,0 +1,24 @@
+name: Render Backend Keep-Alive
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping Backend Health Endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake/Renew Render backend (free-tier auto-sleep keep-alive)
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" -L --max-time 90 \
+            https://sitare-coding-platform-w0fa.onrender.com/api/health)
+          echo "Health check returned HTTP $STATUS"
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 400 ]; then
+            echo "Backend is up — keep-alive OK"
+            exit 0
+          fi
+          echo "Backend health check failed with HTTP $STATUS"
+          exit 1
