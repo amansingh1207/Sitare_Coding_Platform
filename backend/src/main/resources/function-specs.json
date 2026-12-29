@@ -81,5 +81,238 @@
   "fibonacci-mod": {
     "name": "fibonacci", "returns": "int",
     "input": [{"name": "n", "type": "int"}]
+  },
+  "a-notes-chain": {
+    "name": "noteReportLines", "returns": "string[]", "separator": "newline",
+    "input": [
+      {"name": "n", "type": "int"},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "friendships", "type": "int[][]", "rows": "m", "cols": "2"}
+    ]
+  },
+  "b-power-cut": {
+    "name": "minGenerators", "returns": "int",
+    "input": [
+      {"name": "r", "type": "int", "pass": false},
+      {"name": "c", "type": "int", "pass": false},
+      {"name": "grid", "type": "string[]", "size": "r"}
+    ]
+  },
+  "c-hackathon-leaderboard": {
+    "name": "leaderboardLines", "returns": "string[]", "separator": "newline",
+    "input": [
+      {"name": "n", "type": "int"},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "notes", "type": "int[][]", "rows": "m", "cols": "2"}
+    ]
+  },
+  "d-networking-night": {
+    "name": "maxConfidence", "returns": "long",
+    "input": [
+      {"name": "r", "type": "int", "pass": false},
+      {"name": "c", "type": "int", "pass": false},
+      {"name": "c0", "type": "long"},
+      {"name": "sr", "type": "int"},
+      {"name": "sc", "type": "int"},
+      {"name": "aura", "type": "int[][]", "rows": "r", "cols": "c"}
+    ]
+  },
+  "a-story-reshares": {
+    "name": "countViewers", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int"},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "s", "type": "int"},
+      {"name": "follows", "type": "int[][]", "rows": "m", "cols": "2"}
+    ]
+  },
+  "b-loop-alert": {
+    "name": "firstLoopRoad", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int"},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "roads", "type": "int[][]", "rows": "m", "cols": "2"}
+    ]
+  },
+  "c-fest-food-trail": {
+    "name": "bestTrail", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "tastiness", "type": "int[]", "size": "n"},
+      {"name": "paths", "type": "int[][]", "rows": "m", "cols": "2"}
+    ]
+  },
+  "d-lunch-bell": {
+    "name": "lunchStart", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int"},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "c", "type": "int"},
+      {"name": "k", "type": "int", "pass": false},
+      {"name": "corridors", "type": "int[][]", "rows": "m", "cols": "3"},
+      {"name": "students", "type": "int[]", "size": "k"}
+    ]
+  },
+  "a-closest-scores": {
+    "name": "smallestDifference", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "scores", "type": "int[]", "size": "n"}
+    ]
+  },
+  "b-score-range-queries": {
+    "name": "countInRanges", "returns": "int[]", "separator": "newline",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "q", "type": "int", "pass": false},
+      {"name": "scores", "type": "int[]", "size": "n"},
+      {"name": "queries", "type": "int[][]", "rows": "q", "cols": "2"}
+    ]
+  },
+  "c-friend-groups": {
+    "name": "largestGroup", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int"},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "friendships", "type": "int[][]", "rows": "m", "cols": "2"}
+    ]
+  },
+  "d-via-the-canteen": {
+    "name": "countRoutes", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "grid", "type": "string[]", "size": "n"}
+    ]
+  },
+  "a-anagram-check": {
+    "name": "isAnagram", "returns": "bool", "trueText": "YES", "falseText": "NO",
+    "input": [
+      {"name": "s", "type": "string"},
+      {"name": "t", "type": "string"}
+    ]
+  },
+  "b-floor-index": {
+    "name": "floorIndexes", "returns": "int[]", "separator": "newline",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "q", "type": "int", "pass": false},
+      {"name": "arr", "type": "int[]", "size": "n"},
+      {"name": "keys", "type": "int[]", "size": "q"}
+    ]
+  },
+  "c-campus-network": {
+    "name": "answerYesNo", "returns": "string[]", "separator": "newline",
+    "input": [
+      {"name": "n", "type": "int"},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "q", "type": "int", "pass": false},
+      {"name": "cables", "type": "int[][]", "rows": "m", "cols": "2"},
+      {"name": "questions", "type": "int[][]", "rows": "q", "cols": "2"}
+    ]
+  },
+  "d-cashback-routes": {
+    "name": "minCostLines", "returns": "string[]", "separator": "newline",
+    "input": [
+      {"name": "n", "type": "int"},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "s", "type": "int"},
+      {"name": "routes", "type": "int[][]", "rows": "m", "cols": "3"}
+    ]
+  },
+  "a-busy-blocks": {
+    "name": "countAndLongest", "returns": "int[]",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "intervals", "type": "int[][]", "rows": "n", "cols": "2"}
+    ]
+  },
+  "b-delayed-printers": {
+    "name": "minTime", "returns": "long",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "m", "type": "int"},
+      {"name": "printers", "type": "int[][]", "rows": "n", "cols": "2"}
+    ]
+  },
+  "c-widest-window": {
+    "name": "largestSpread", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "k", "type": "int"},
+      {"name": "a", "type": "int[]", "size": "n"}
+    ]
+  },
+  "d-task-rounds": {
+    "name": "minRounds", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int"},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "dependencies", "type": "int[][]", "rows": "m", "cols": "2"}
+    ]
+  },
+  "a-exam-halls": {
+    "name": "maxSeatedBatches", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "batches", "type": "int[]", "size": "n"},
+      {"name": "halls", "type": "int[]", "size": "m"}
+    ]
+  },
+  "b-medical-certificates": {
+    "name": "longestExcusedRun", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "k", "type": "int"},
+      {"name": "record", "type": "string"}
+    ]
+  },
+  "c-running-median": {
+    "name": "runningMedians", "returns": "int[]",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "values", "type": "int[]", "size": "n"}
+    ]
+  },
+  "d-damaged-board-queens": {
+    "name": "countPlacements", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "board", "type": "string[]", "size": "n"}
+    ]
+  },
+  "a-make-them-distinct": {
+    "name": "minMoves", "returns": "long",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "a", "type": "int[]", "size": "n"}
+    ]
+  },
+  "b-longest-run-of-ones": {
+    "name": "longestOnes", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "k", "type": "int"},
+      {"name": "s", "type": "string"}
+    ]
+  },
+  "c-flooding-the-grid": {
+    "name": "minutesToFlood", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "grid", "type": "string[]", "size": "n"}
+    ]
+  },
+  "d-how-far-can-you-go": {
+    "name": "countTaken", "returns": "int[]", "separator": "newline",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "q", "type": "int", "pass": false},
+      {"name": "a", "type": "int[]", "size": "n"},
+      {"name": "queries", "type": "long[][]", "rows": "q", "cols": "2"}
+    ]
   }
 }
