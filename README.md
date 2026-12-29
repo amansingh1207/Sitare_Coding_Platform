@@ -8,9 +8,23 @@ An online judge where university students practise problems from their weekly co
 
 ## Demo
 
-![Browsing problems, writing a Python solution, running it on the samples, submitting it, and seeing it Accepted in the history](docs/images/demo.gif)
+The same problem solved both ways: students choose how much of the program they want to write.
 
-*Pick a problem → write a solution → run it on the samples → submit it to the hidden tests → see the verdict in your history. Recorded on a local copy with a demo account and the real Docker judge; waiting time is shortened.*
+### 1. Full program
+
+The student writes everything, including reading the input and printing the answer.
+
+![Picking a problem, writing a complete Python program, running it on the samples, submitting it, and seeing it Accepted in the history](docs/images/demo-full-program.gif)
+
+### 2. Function only
+
+The student writes just the function. The input/output code is provided and can be viewed at any time.
+
+![Switching to Function Only, viewing the provided I/O code, writing only the function, running it, and getting Accepted](docs/images/demo-function-only.gif)
+
+*Recorded on a local copy with a demo account and the real Docker judge; waiting time is shortened.*
+
+### Screenshots
 
 | Problem list with progress | Submission history |
 |---|---|
@@ -18,7 +32,7 @@ An online judge where university students practise problems from their weekly co
 
 | Coding workspace | Professor's admin panel |
 |---|---|
-| ![Problem statement, code editor and an Accepted verdict side by side](docs/images/workspace.png) | ![Admin panel with live traffic and the problem catalogue](docs/images/admin-panel.png) |
+| ![Problem statement, function-only editor and an Accepted verdict side by side](docs/images/workspace.png) | ![Admin panel with live traffic and the problem catalogue](docs/images/admin-panel.png) |
 
 ## Why it exists
 
@@ -32,7 +46,7 @@ It is deliberately a practice tool: no live contests, rankings or scoring.
 
 - Problem library with search, week and difficulty filters, and solved progress
 - Browser editor with syntax highlighting for Java, C++ and Python, plus file upload
-- Two ways to code: write the **full program**, or on supported problems **only the function**, with the input/output code provided
+- Two ways to code: write the **full program**, or **only the function**, with the input/output code provided
 - **Run** against the visible samples, or against your own custom input
 - **Submit** against the full suite, with queue position shown while waiting
 - Submission history with source code, runtime and memory
@@ -129,7 +143,7 @@ The dev server also uses http://localhost:3000. The backend reads `DB_PASSWORD`,
 ## Tests
 
 ```bash
-cd backend && mvn test                              # 285 tests
+cd backend && mvn test                              # 313 tests
 cd frontend && npm test -- --run && npm run type-check   # 114 tests
 ```
 

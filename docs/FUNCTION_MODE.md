@@ -44,7 +44,7 @@ to a problem that already exists, import a pack containing its folder with
 `statement.html` and `function.json`; its statement and tests are left unchanged.
 
 Problems without their own spec fall back to
-`backend/src/main/resources/function-specs.json`, keyed by slug, which covers the
-Week 1 and Week 2 packs and `seed/practice_problems.sql`.
+`backend/src/main/resources/function-specs.json`, keyed by slug, which covers all
+36 published problems and `seed/practice_problems.sql`.
 
 Decimal numbers are not supported, because the three languages print them differently.
