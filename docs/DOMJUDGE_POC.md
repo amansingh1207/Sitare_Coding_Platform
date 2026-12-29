@@ -1,6 +1,9 @@
 # DOMjudge POC Report — Phases 1–6 (local, dev-only)
 
-Branch: `feature/domjudge-integration` (NOT merged). No app code changed
+> Historical record. DOMjudge has since been merged and is the production judge;
+> see [DOMJUDGE_DESIGN.md](DOMJUDGE_DESIGN.md).
+
+Branch at the time: `feature/domjudge-integration`. No app code changed
 except `docker-compose.domjudge.yml` + this doc + `tests/load/domjudge_api_test.py`.
 Local stack: `domserver:9.0.0` + `judgehost:9.0.0` + `mariadb:10.11`
 (Docker Desktop, project `codingjudge-*` containers). Client: throwaway

@@ -1,8 +1,8 @@
 # PRODUCT_SPEC.md — CodingJudge Product Specification
 
 **Version:** 1.0
-**Status:** Draft
-**Last Updated:** 2026-10-02
+**Status:** Current
+**Last Updated:** 2026-12-29
 
 ---
 
@@ -168,11 +168,13 @@ The language system is designed as an abstraction so additional languages can be
 
 ## 8. Future Extensibility
 
-The following are designed for but NOT implemented in the MVP:
+Added since the MVP: custom-input runs, email verification and password reset, and a professor admin page for importing problem packs and viewing activity.
+
+The following are designed for but NOT implemented:
 
 - **Custom checkers** — The output comparison strategy is abstracted so custom checkers can be added later
 - **Additional languages** — The language abstraction allows adding languages (e.g., C#, Go, Rust)
-- **Admin dashboard** — The data model supports problem management; UI can be added later
+- **Problem editing in the UI** — Professors can import packs, but not edit or delete problems
 - **Live contests** — The architecture can be extended to support live contests
 - **Plagiarism detection** — Can be added as a post-submission analysis step
 

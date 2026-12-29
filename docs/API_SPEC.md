@@ -1,8 +1,8 @@
 # API_SPEC.md — CodingJudge REST API Specification
 
 **Version:** 1.0
-**Status:** Draft
-**Last Updated:** 2026-10-02
+**Status:** Current
+**Last Updated:** 2026-12-29
 
 ---
 
@@ -11,12 +11,13 @@
 ### 1.1 Base URL
 
 ```
-http://localhost:8080/api
+http://localhost:8080/api                                  local
+https://sitare-coding-platform-w0fa.onrender.com/api       production
 ```
 
 ### 1.2 Authentication
 
-All endpoints except `/api/auth/**` require a JWT token in the `Authorization` header:
+Every endpoint needs a JWT in the `Authorization` header, except `GET /api/health` and these under `/api/auth`: `register`, `login`, `send-verification-otp`, `verify-otp`, `send-password-reset-otp` and `reset-password`. Endpoints under `/api/admin` also need the `PROFESSOR` role.
 
 ```
 Authorization: Bearer <token>
@@ -61,7 +62,7 @@ All responses follow this structure:
 | 404 | Resource not found |
 | 409 | Conflict (e.g., duplicate email) |
 | 413 | Payload too large |
-| 422 | Unprocessable entity |
+| 429 | Too many requests (cooldown still running) |
 | 500 | Internal server error |
 
 ---
@@ -153,6 +154,7 @@ Authenticate and receive JWT token.
 
 **Errors:**
 - `401 UNAUTHORIZED` — Invalid credentials
+- `401 EMAIL_NOT_VERIFIED` — The account exists but its email is not verified yet
 
 ---
 
@@ -180,6 +182,27 @@ Get the currently authenticated user's profile.
 
 **Errors:**
 - `401 UNAUTHORIZED` — Missing or invalid token
+
+---
+
+### 2.4 Email Verification and Password Reset
+
+One-time codes have six digits, expire after 10 minutes and are sent by email.
+
+| Endpoint | Auth | Body | Result |
+|----------|------|------|--------|
+| `POST /api/auth/send-verification-otp` | No | `{ "email" }` | Sends a verification code |
+| `POST /api/auth/verify-otp` | No | `{ "email", "otp" }` | Marks the email as verified |
+| `POST /api/auth/send-password-reset-otp` | No | `{ "email" }` | Sends a reset code. The answer is the same whether or not the account exists |
+| `POST /api/auth/reset-password` | No | `{ "email", "otp", "newPassword" }` | Sets a new password |
+
+**Errors (400):** `OTP_ERROR`, `INVALID_OTP`, `RESET_FAILED`
+
+---
+
+### 2.5 Heartbeat
+
+`POST /api/auth/heartbeat` (auth required, no body) records that the user is online. The admin panel uses it to count active users.
 
 ---
 
@@ -308,6 +331,7 @@ Run student code against **visible sample test cases only**.
       {
         "testCaseId": 1,
         "status": "ACCEPTED",
+        "inputData": "2\n3\n1 2 3\n4\n1 2 3 4",
         "actualOutput": "6\n10",
         "expectedOutput": "6\n10",
         "runtimeMs": 150,
@@ -321,15 +345,49 @@ Run student code against **visible sample test cases only**.
 }
 ```
 
-**Note:** This endpoint does NOT create a submission record. It only runs code against sample tests and returns results.
+**Note:** This endpoint does NOT create a submission record. It only runs code against sample tests and returns results. When DOMjudge is the judge, `actualOutput` is empty because DOMjudge does not return program output.
 
 **Errors:**
 - `400 BAD_REQUEST` — Validation failed
 - `404 NOT_FOUND` — Problem not found
+- `429 RATE_LIMITED` — Less than 10 seconds since the last run
 
 ---
 
-### 4.2 Submit Code
+### 4.2 Run Custom Input
+
+Run code against input the student types in. Nothing is compared or saved.
+
+**Endpoint:** `POST /api/submissions/run-custom`
+**Auth:** Yes
+
+**Request:** the same fields as Run Code, plus `stdin` (optional, max 64 KB).
+
+**Response (200):**
+```json
+{
+  "success": true,
+  "data": {
+    "status": "ACCEPTED",
+    "output": "42\n",
+    "error": null,
+    "exitCode": 0,
+    "runtimeMs": 120,
+    "memoryUsedKb": 9800,
+    "unsupported": false
+  },
+  "error": null
+}
+```
+
+`ACCEPTED` here only means the program finished cleanly. `unsupported` is `true` when no configured provider can run custom input.
+
+**Errors:**
+- `429 RATE_LIMITED` — Less than 15 seconds since the last custom run
+
+---
+
+### 4.3 Submit Code
 
 Submit student code for judging against the **full test suite** (including hidden tests).
 
@@ -356,24 +414,20 @@ Submit student code for judging against the **full test suite** (including hidde
   "success": true,
   "data": {
     "id": 42,
-    "status": "ACCEPTED",
+    "status": "PENDING",
     "submittedAt": "2026-10-02T10:30:00Z"
   },
   "error": null
 }
 ```
 
-**Note:** Judging runs synchronously inside the request, so `status` in this
-response is already the final verdict, not `PENDING`. The `202 Accepted` status
-code and the client-side polling in the editor are retained so the contract still
-holds if judging is later moved off the request thread, as anticipated in
-`ARCHITECTURE.md` section 8. A client polling `GET /api/submissions/{id}` simply
-observes a terminal status on its first call.
+**Note:** Judging happens in the background. Poll `GET /api/submissions/{id}` until `status` is no longer `PENDING` or `JUDGING`. With `JUDGE_WORKER_ENABLED=false` (used by the tests) judging runs inside the request and the response already holds the final verdict.
 
 **Errors:**
 - `400 BAD_REQUEST` — Validation failed
 - `404 NOT_FOUND` — Problem not found
 - `413 PAYLOAD_TOO_LARGE` — Source code exceeds size limit
+- `429 RATE_LIMITED` — Less than 10 seconds since the last submission
 
 ---
 
@@ -417,11 +471,14 @@ Get the result of a specific submission.
         "runtimeMs": 150,
         "memoryUsedKb": 12800
       }
-    ]
+    ],
+    "queuePosition": null
   },
   "error": null
 }
 ```
+
+`queuePosition` is the 1-based place in the queue while the status is `PENDING`, and `null` afterwards.
 
 **Note:** `testResults` only includes sample test cases. Hidden test case results are not exposed.
 
@@ -491,7 +548,43 @@ Get the current user's submission history.
 
 ---
 
-## 6. Error Codes
+### 5.3 Solved Problems
+
+`GET /api/submissions/solved-ids` (auth required) returns the ids of problems the current user has solved, for example `[1, 5, 9]`.
+
+---
+
+## 6. Admin Endpoints
+
+These need the `PROFESSOR` role.
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /api/admin/problems` | List problems with their test and sample counts |
+| `GET /api/admin/presence` | `activeUsers`, `registeredUsers`, `judgingInFlight`, `pendingQueue`, `signupsToday` |
+| `POST /api/admin/problems/import-pack` | Import a contest ZIP (multipart, max 100 MB) |
+
+**Import fields:** `file` and `weekLabel` are required. `defaultTimeLimitMs` (2000), `defaultMemoryLimitMb` (256) and `defaultDifficulty` (`MEDIUM`) are optional.
+
+**ZIP layout:** one folder per problem. A problem whose slug already exists is skipped and reported.
+
+```
+contest/
+  a-first-problem/
+    statement.html
+    tests/sample/1.in   tests/sample/1.ans
+    tests/secret/1.in   tests/secret/1.ans
+```
+
+---
+
+## 7. Health
+
+`GET /api/health` needs no login and returns `status`, `service` and `timestamp` without the usual envelope.
+
+---
+
+## 8. Error Codes
 
 | Code | HTTP Status | Description |
 |------|-------------|-------------|
@@ -501,14 +594,17 @@ Get the current user's submission history.
 | `NOT_FOUND` | 404 | Resource not found |
 | `CONFLICT` | 409 | Resource conflict (duplicate) |
 | `PAYLOAD_TOO_LARGE` | 413 | Request body too large |
+| `RATE_LIMITED` | 429 | Cooldown for this action has not ended |
+| `EMAIL_NOT_VERIFIED` | 401 | Email must be verified before login |
+| `OTP_ERROR`, `INVALID_OTP`, `RESET_FAILED` | 400 | One-time code problems |
 | `INTERNAL_ERROR` | 500 | Internal server error |
 
 ---
 
-## 7. Security Considerations
+## 9. Security Considerations
 
 1. **Hidden test cases** are NEVER returned by any API endpoint
 2. **Source code** is only returned for the authenticated user's own submissions
-3. **All endpoints** except `/api/auth/**` require JWT authentication
+3. **All endpoints** require JWT authentication except those listed in section 1.2
 4. **Input validation** is performed on all request bodies
-5. **Rate limiting** should be added to prevent abuse (future enhancement)
+5. **Cooldowns** per user apply to submit, run and custom run. Login is not rate limited yet

@@ -1,6 +1,8 @@
 # Judge0 Integration (Phase 2): Architecture & Operations
 
-Branch: `feature/judge0-integration` (NOT merged — merge only after review).
+> The provider is in the codebase (`EXECUTION_PROVIDER=judge0`) but production uses
+> DOMjudge; see [DOMJUDGE_DESIGN.md](DOMJUDGE_DESIGN.md). The background queue
+> described here is used by every provider.
 
 ## 1. Architecture
 

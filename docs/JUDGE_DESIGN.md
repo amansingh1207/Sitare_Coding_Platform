@@ -1,14 +1,16 @@
 # JUDGE_DESIGN.md — CodingJudge Judge Engine Design
 
 **Version:** 1.0
-**Status:** Draft
-**Last Updated:** 2026-10-02
+**Status:** Current
+**Last Updated:** 2026-12-29
 
 ---
 
 ## 1. Overview
 
 The judge is the core of CodingJudge. It executes untrusted student code inside isolated Docker containers, compares output against expected results, and determines the submission status.
+
+This document describes the **Docker judge**, the default for local use, and the verdict rules shared by every provider. Production uses DOMjudge, described in [DOMJUDGE_DESIGN.md](DOMJUDGE_DESIGN.md).
 
 ---
 
@@ -17,13 +19,15 @@ The judge is the core of CodingJudge. It executes untrusted student code inside 
 ```mermaid
 stateDiagram-v2
     [*] --> PENDING: Student submits code
-    PENDING --> ACCEPTED: All tests passed
-    PENDING --> WRONG_ANSWER: Output mismatch
-    PENDING --> COMPILATION_ERROR: Compilation failed
-    PENDING --> RUNTIME_ERROR: Runtime crash
-    PENDING --> TIME_LIMIT_EXCEEDED: Timeout
-    PENDING --> MEMORY_LIMIT_EXCEEDED: OOM
-    PENDING --> INTERNAL_ERROR: Infrastructure failure
+    PENDING --> JUDGING: Claimed by a worker
+    JUDGING --> PENDING: Requeued after a restart
+    JUDGING --> ACCEPTED: All tests passed
+    JUDGING --> WRONG_ANSWER: Output mismatch
+    JUDGING --> COMPILATION_ERROR: Compilation failed
+    JUDGING --> RUNTIME_ERROR: Runtime crash
+    JUDGING --> TIME_LIMIT_EXCEEDED: Timeout
+    JUDGING --> MEMORY_LIMIT_EXCEEDED: OOM
+    JUDGING --> INTERNAL_ERROR: Infrastructure failure
     ACCEPTED --> [*]
     WRONG_ANSWER --> [*]
     COMPILATION_ERROR --> [*]
@@ -33,17 +37,15 @@ stateDiagram-v2
     INTERNAL_ERROR --> [*]
 ```
 
-Judging is synchronous, so a submission is only ever observed as `PENDING` or
-as a final verdict; the intermediate `JUDGING` state is retained in the enum for
-the queue-backed worker described in `ARCHITECTURE.md` section 8 but is never
-written today.
+Judging is asynchronous. The API returns as soon as the `PENDING` row is saved, and
+the worker described in `ARCHITECTURE.md` section 8 takes it from there.
 
 ### States
 
 | State | Description |
 |-------|-------------|
-| `PENDING` | Submission created, not yet judged |
-| `JUDGING` | Reserved for the asynchronous worker; never written today |
+| `PENDING` | Waiting in the queue |
+| `JUDGING` | Claimed by a worker and being judged |
 | `ACCEPTED` | All test cases passed |
 | `WRONG_ANSWER` | At least one test case output mismatch |
 | `COMPILATION_ERROR` | Source code failed to compile |
@@ -56,17 +58,17 @@ written today.
 
 ## 3. Job Lifecycle
 
-For the initial implementation, jobs are processed **synchronously** within the request thread.
+Jobs are processed by background workers, outside the request that created them.
 
 ```mermaid
 sequenceDiagram
-    participant API
+    participant Worker
     participant Judge
     participant Docker
     participant DB
 
-    API->>Judge: Judge submission (sync)
-    Judge->>DB: Update status = JUDGING
+    Worker->>DB: Claim submission (JUDGING)
+    Worker->>Judge: Judge submission
     Judge->>Docker: Create container
     Docker-->>Judge: Container ID
     Judge->>Docker: Copy source code
@@ -83,7 +85,7 @@ sequenceDiagram
         Judge->>DB: Update status = final result
     end
     Judge->>Docker: Destroy container
-    Judge-->>API: Return result
+    Judge-->>Worker: Return result
 ```
 
 ---
@@ -386,15 +388,16 @@ regress. Each was found by live validation, not review:
 
 ---
 
-## 11.7 Two Entry Points, One Verdict Engine
+## 11.7 Entry Points, One Verdict Engine
 
-`JudgeEngine` exposes two ways in, both built on the same private
-`executeAgainst` loop so verdict rules can never drift apart:
+*Run* and *Submit* share the same verdict rules in `JudgeEngine`, so they can
+never drift apart:
 
 | Entry point | Test cases used | Persists | Used by |
 |-------------|-----------------|----------|---------|
-| `judge(submission)` | All of them | Yes: one `Submission` plus a result row per case | Submit |
-| `runSamples(problem, source, language)` | Sample cases only | No | Run |
+| `judgeStreaming(...)` | All of them, loaded one at a time | Yes: one `Submission` plus a result row per case | Submit |
+| `runSamples(problem, samples, sourceCode, language)` | Sample cases only | No | Run |
+| `runCustomInput(...)` | None: input typed by the student | No | Custom run |
 
 `runSamples` is what makes "Run" safe: hidden test cases are never loaded into
 the execution loop, so no amount of probing can reveal them, and no submission

@@ -1,5 +1,10 @@
 # DOMjudge AWS POC Report — t3.micro (ap-southeast-2)
 
+> **Update, 2026-12-29:** this server is now the production judge. Caddy serves it
+> over HTTPS on the instance's Elastic IP with an automatically renewed Let's
+> Encrypt certificate. The report below records the original evaluation; for
+> day-to-day operation see [DEPLOYMENT.md](../DEPLOYMENT.md).
+
 Date: 2026-10-04. Instance: `i-0b18619f7ccf52ae7` (`t3.micro`, 2 vCPU,
 1 GiB RAM, 20 GiB gp3, Ubuntu 24.04.5, kernel 7.0.0-aws, Docker 29.8.2).
 All work in `~/domjudge-poc` on the instance; compose:
@@ -107,4 +112,6 @@ docker compose -f docker-compose.domjudge-aws.yml up -d   # resume
 docker compose -f docker-compose.domjudge-aws.yml down    # stop (volumes kept)
 docker compose -f docker-compose.domjudge-aws.yml down -v # full wipe incl. DB
 ```
-Current state after testing: all three containers STOPPED, volumes kept.
+At the end of this evaluation (2026-10-04) the containers were stopped. They run
+continuously now. **Never use `down -v` on the production server:** it deletes the
+mirrored problems and accounts.

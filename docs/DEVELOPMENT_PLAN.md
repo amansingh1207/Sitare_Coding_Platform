@@ -2,7 +2,7 @@
 
 **Version:** 1.0
 **Status:** All phases complete
-**Last Updated:** 2026-10-02
+**Last Updated:** 2026-12-29
 
 ---
 
@@ -452,6 +452,23 @@ across segments in `usePracticeTimer`.
 The regression guard was mutation-checked: restoring the old `/submissions` URL
 for the run call fails two tests, and restoring the fixed timer fails the resume
 test.
+
+---
+
+## After the Plan ✅
+
+Work done once the fifteen phases were complete:
+
+| Work | Details |
+|------|---------|
+| Background judging queue with crash recovery | [ARCHITECTURE.md](ARCHITECTURE.md) section 8 |
+| Judge0 provider, evaluated and not used in production | [JUDGE0.md](JUDGE0.md) |
+| DOMjudge provider, the production judge | [DOMJUDGE_DESIGN.md](DOMJUDGE_DESIGN.md) |
+| Custom-input runs | [API_SPEC.md](API_SPEC.md) section 4.2 |
+| Email verification and password reset | [API_SPEC.md](API_SPEC.md) section 2.4 |
+| Professor admin page and ZIP import | [API_SPEC.md](API_SPEC.md) section 6 |
+| Per-user cooldowns | [SECURITY.md](SECURITY.md) section 4.4 |
+| Streaming large test suites to DOMjudge | [DOMJUDGE_DESIGN.md](DOMJUDGE_DESIGN.md) section 3 |
 
 ---
 

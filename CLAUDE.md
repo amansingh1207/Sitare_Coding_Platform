@@ -57,7 +57,9 @@ npm run build
 
 ### Judge
 
-The judge is Java code inside the backend, not a separate service:
+The judge engine is Java code inside the backend. It runs code in local Docker
+containers by default; production sets `EXECUTION_PROVIDER=domjudge` and uses a
+separate DOMjudge server (`docs/DOMJUDGE_DESIGN.md`):
 
 ```bash
 # Judge source
@@ -103,7 +105,7 @@ docker-compose up -d --build
 | `frontend/src/utils/` | Formatting helpers (duration, status, templates) |
 | `docs/` | All specification documents |
 | `docker/sandbox/` | Judge sandbox image definition |
-| `tests/` | Reserved for cross-cutting suites; currently empty |
+| `tests/load/` | Load and DOMjudge API test scripts |
 
 ---
 
@@ -139,7 +141,8 @@ Error responses:
 
 - JWT tokens are passed in the `Authorization: Bearer <token>` header.
 - Tokens expire after 24 hours (configurable via `JWT_EXPIRATION_MS`).
-- All endpoints except `/api/auth/**` require authentication.
+- All endpoints require authentication except `/api/health` and the public
+  `/api/auth` endpoints (register, login, one-time codes, password reset).
 
 ### Judge Result Codes
 

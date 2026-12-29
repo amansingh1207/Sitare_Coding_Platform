@@ -27,8 +27,8 @@ This is **NOT** a live contest platform. There are no live contests, rankings, o
 |-------|-----------|
 | Frontend | React 18 + TypeScript + Vite |
 | Backend | Spring Boot 3 + Java 17 |
-| Database | PostgreSQL 16 |
-| Judge | Docker-based sandboxed execution |
+| Database | PostgreSQL (16 locally, Neon in production) |
+| Judge | Docker sandbox locally, DOMjudge in production |
 | Auth | JWT (JSON Web Tokens) |
 | Build (Backend) | Maven |
 | Build (Frontend) | npm / Vite |
@@ -52,6 +52,7 @@ coding-judge/
 │   ├── DATABASE.md            # Database schema design
 │   ├── API_SPEC.md            # REST API specification
 │   ├── JUDGE_DESIGN.md        # Judge engine design
+│   ├── DOMJUDGE_DESIGN.md     # DOMjudge integration (production judge)
 │   ├── SECURITY.md            # Security requirements
 │   └── DEVELOPMENT_PLAN.md    # Phased implementation plan
 │
@@ -60,7 +61,7 @@ coding-judge/
 │   ├── src/main/java/com/codingjudge/judge/   # Sandbox, executors, verdict logic
 │   └── src/test/              # Unit, integration, security and flow tests
 ├── docker/sandbox/            # Judge sandbox image definition
-└── tests/                     # Reserved for cross-cutting suites (currently empty)
+└── tests/load/                # Load and DOMjudge API test scripts
 ```
 
 ---
@@ -81,13 +82,13 @@ CodingJudge uses a **modular monolith** architecture:
                                             │
                                    ┌────────▼─────────┐
                                    │   Judge Worker   │
-                                   │  (Docker exec)   │
+                                   │ (Docker/DOMjudge)│
                                    └──────────────────┘
 ```
 
 - The **frontend** is a React SPA that communicates with the backend via REST API.
 - The **backend** is a Spring Boot application handling auth, problems, submissions, and orchestrating the judge.
-- The **judge** executes student code inside Docker containers with strict resource limits.
+- The **judge worker** takes submissions from the database queue and sends them to the provider set by `EXECUTION_PROVIDER`: local Docker containers with strict limits, or a DOMjudge server.
 - The **database** stores users, problems, test cases, and submissions.
 
 ---

@@ -1,8 +1,9 @@
-# DOMjudge Integration Design (Phase 9 proposal — NOT implemented)
+# DOMjudge Integration Design
 
-Status: design only. Branch `feature/domjudge-integration`, unmerged.
-Local + AWS POCs green (see `docs/DOMJUDGE_POC.md`, `docs/DOMJUDGE_AWS.md`).
-Nothing below changes existing behavior until explicitly approved.
+Status: **implemented, and the production judge since 2026**. On 2026-12-29 all 36
+published problems accepted a correct solution on the live site. The design was
+written before the code; evaluation results are in `docs/DOMJUDGE_POC.md` and
+`docs/DOMJUDGE_AWS.md`.
 
 ## 1. Goal (recap)
 
@@ -80,7 +81,7 @@ Per `judgeTestCases(problem, requested, source, executor)` call:
      misassign.
 5. `JudgeEngine` loop, persistence, history, banner: unchanged except a
    3-line provider-verdict branch. Run-custom (arbitrary stdin) has no
-   DOMjudge equivalent → clear error result (documented limitation).
+   DOMjudge equivalent → handled by a separate runner (`JUDGE_CUSTOMRUN_PROVIDER`).
 
 ## 4. Open risks, closed by test (not by assumption)
 
@@ -100,8 +101,7 @@ as defense-in-depth.
 must stay temporally open — after `contest.endtime` passes, the judgehost
 still judges but the API stops returning judgements (workers then spin to
 `max-wait` timeout). Keep a far-future `endtime` on every DOMjudge host
-(local extended +7d, AWS +30d on 2026-10-04) and re-check before any
-student-facing window. The service account needs team+jury-level roles:
+(the production contest now ends 2027-12-31) and extend it before then. The service account needs team+jury-level roles:
 team alone can submit but `runs` answers 403 (hit live).
 
 ## 5. Configuration (all env, server-side only)
@@ -111,9 +111,9 @@ team alone can submit but `runs` answers 403 (hit live).
 | `EXECUTION_PROVIDER` | `docker` | + `domjudge` as third value |
 | `DOMJUDGE_BASE_URL` | — (required) | e.g. `https://judge.example.com` |
 | `DOMJUDGE_CONTEST` | `demo`-like cid | shortname, single practice contest |
-| `DOMJUDGE_USER/PASSWORD` | — | dedicated TEAM worker account |
-| `DOMJUDGE_ADMIN_USER/PASSWORD` | — | problem import only |
-| `DOMJUDGE_POLL_MS` / `MAX_WAIT_MS` | `1000` / `120000` | same shape as Judge0 props |
+| `DOMJUDGE_USER/PASSWORD` | — | dedicated service account with team and admin roles |
+| `DOMJUDGE_POLL_MS` / `MAX_WAIT_MS` | `2000` / `300000` | same shape as Judge0 props |
+| `JUDGE_CUSTOMRUN_PROVIDER` | — | `tio` in production: runs custom input, which DOMjudge cannot |
 | `JUDGE_WORKER_*` | unchanged | queue reused as-is |
 
 No frontend env, no schema migration, no new infra (no Redis/RMQ).
@@ -122,8 +122,8 @@ No frontend env, no schema migration, no new infra (no Redis/RMQ).
 
 - Bursts: existing bounded pool (2–4) + DB queue; DOMjudge ALSO queues
   internally (proven linear drain) — two-stage backpressure, neither unbounded.
-- Per-student flood: no new limiter; queue depth is the throttle (documented;
-  add one only if measured abuse appears).
+- Per-student flood: per-user cooldowns on submit and run (see `SECURITY.md`
+  section 4.4), on top of the queue.
 - Stuck/duplicate/restart: existing atomic claim + startup recovery cover
   provider-independent paths; DOMjudge-side orphans are harmless (its own
   queue drains; our row always reaches terminal via catch-all).
@@ -151,4 +151,5 @@ green. Load claims only from measured runs (tested-vs-expected rule).
 2. Create worker-team + admin importer creds; set backend env; deploy backend
    with `EXECUTION_PROVIDER=domjudge` (staging first: 5-submission smoke).
 3. Rollback = flip one variable back to `docker` (or `judge0`); zero code
-   changes, zero data migration. Branch stays unmerged until green.
+   changes, zero data migration. On Render neither works without extra setup:
+   there is no Docker daemon, and Judge0 needs its own server.

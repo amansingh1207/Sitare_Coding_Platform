@@ -1,8 +1,8 @@
 # SECURITY.md — CodingJudge Security Requirements
 
 **Version:** 1.0
-**Status:** Draft
-**Last Updated:** 2026-10-02
+**Status:** Current
+**Last Updated:** 2026-12-29
 
 ---
 
@@ -29,6 +29,8 @@ All student-submitted code is treated as **hostile/untrusted input**. The securi
 ## 3. Sandbox Security
 
 ### 3.1 Container Isolation
+
+This section describes the local Docker judge. In production, code runs on a separate DOMjudge judgehost instead (section 3.6).
 
 Student code runs inside Docker containers with the following restrictions:
 
@@ -89,12 +91,20 @@ maps 128 + SIGKILL(9) to `MEMORY_LIMIT_EXCEEDED`.
   daemon inside a Linux VM, so these boundaries hold at the VM layer rather than
   the bare-metal kernel.
 
-### 3.3 What Student Code CAN Do
+### 3.5 What Student Code CAN Do
 
 - Read its own source code
 - Write to `/tmp` (limited to 64 MB)
 - Execute within the time limit
 - Use standard library functions
+
+### 3.6 Production Judging (DOMjudge)
+
+- Student code runs only on the DOMjudge judgehost, a different machine from the backend and database. DOMjudge applies its own sandbox and limits there.
+- The checks in sections 3.3 and 9.1 were run against the local Docker sandbox, not against the judgehost.
+- The backend reaches DOMjudge over HTTPS with a service account whose credentials exist only in the backend's environment. Its database is not public, and the judgehost needs no inbound ports.
+- Hidden tests are uploaded to DOMjudge, so its admin account must be protected like the main database.
+- **Custom-input runs go to TIO**, a public third-party service. Only the source code and the typed input are sent; hidden tests and user details are not.
 
 ---
 
@@ -102,10 +112,13 @@ maps 128 + SIGKILL(9) to `MEMORY_LIMIT_EXCEEDED`.
 
 ### 4.1 Authentication
 
-- All endpoints except `/api/auth/**` require JWT authentication
+- All endpoints require JWT authentication except health, registration, login and one-time codes
+- `/api/admin/**` also requires the `PROFESSOR` role
+- Login requires a verified email
+- One-time codes expire after 10 minutes, allow 5 attempts and are stored only as hashes
 - JWT tokens expire after 24 hours (configurable)
 - Tokens are signed with a secure secret (min 256 bits)
-- Passwords are hashed with BCrypt (cost factor 12)
+- Passwords are hashed with BCrypt (Spring Security's default cost, 10)
 
 ### 4.2 Authorization
 
@@ -127,12 +140,18 @@ maps 128 + SIGKILL(9) to `MEMORY_LIMIT_EXCEEDED`.
 
 ### 4.4 Rate Limiting
 
-Future enhancement: Implement rate limiting to prevent abuse.
+Each user has a cooldown per action. Calls that come too early get `429 RATE_LIMITED`.
 
-Recommended limits:
-- Login: 5 attempts per minute per IP
-- Submissions: 10 per minute per user
-- Run Code: 20 per minute per user
+| Action | Cooldown | Setting |
+|--------|----------|---------|
+| Submit | 10 s | `judge.cooldown.submit-seconds` |
+| Run | 10 s | `judge.cooldown.run-seconds` |
+| Custom run | 15 s | `judge.cooldown.custom-run-seconds` |
+| Sending one-time codes | 5 per hour per email | fixed |
+
+The counters are held in memory, so they reset on restart and are not shared between instances.
+
+**Still missing:** a limit on login attempts. Recommended: 5 per minute per IP.
 
 ---
 
@@ -196,7 +215,7 @@ Recommended limits:
 
 ### 7.1 Must Always Do
 
-- [x] Execute student code only inside Docker containers
+- [x] Execute student code only inside a sandbox, never on the backend host
 - [x] Restrict memory, CPU, and processes
 - [x] Enforce execution timeout
 - [x] Disable network access
@@ -303,14 +322,13 @@ Adversarial submissions were run through the real judge. All were contained:
 
 ## 11. Known Residual Risks
 
-- **No rate limiting.** Login and submission endpoints are unthrottled, so an
-  attacker could brute-force credentials or flood the judge. This is the most
-  significant remaining gap.
+- **Login is not rate limited**, so an attacker could try to brute-force
+  passwords. This is the most significant remaining gap.
+- **The production judge has not had its own escape testing.** Section 9.1 covers
+  the local Docker sandbox only.
 - **Peak memory includes compilation.** Reported memory is the container's cgroup
   peak, which includes toolchain startup, so it overstates a submission's usage.
 - **OOM detection is a stderr heuristic.** A program printing `OutOfMemoryError`
   while exiting non-zero would be misclassified as `MEMORY_LIMIT_EXCEEDED`.
-- **Judging is synchronous**, so a submission holds a request thread for the
-  full compile and run duration.
 - **Sandbox isolation is Docker-on-Linux semantics.** Under Docker Desktop the
   boundary sits at the Linux VM layer rather than the bare-metal kernel.

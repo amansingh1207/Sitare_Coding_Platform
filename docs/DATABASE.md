@@ -1,14 +1,14 @@
 # DATABASE.md — CodingJudge Database Schema
 
 **Version:** 1.0
-**Status:** Draft
-**Last Updated:** 2026-10-02
+**Status:** Current
+**Last Updated:** 2026-12-29
 
 ---
 
 ## 1. Overview
 
-CodingJudge uses **PostgreSQL 16** as its primary database. Schema changes are managed through **Flyway migrations**.
+CodingJudge uses **PostgreSQL** as its primary database: version 16 in the local Docker setup, and Neon's managed service in production. Schema changes are managed through **Flyway migrations**.
 
 ---
 
@@ -28,6 +28,9 @@ erDiagram
         varchar username UK
         varchar password_hash
         varchar full_name
+        varchar role
+        boolean email_verified
+        timestamp last_seen_at
         timestamp created_at
         timestamp updated_at
     }
@@ -99,6 +102,8 @@ Stores student and professor accounts.
 | `password_hash` | `VARCHAR(255)` | `NOT NULL` | BCrypt hashed password |
 | `full_name` | `VARCHAR(255)` | `NOT NULL` | User's full name |
 | `role` | `VARCHAR(20)` | `NOT NULL DEFAULT 'STUDENT'` | `STUDENT` or `PROFESSOR` |
+| `email_verified` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Must be true to log in. The default covers accounts created before verification existed; the application sets it to false on registration |
+| `last_seen_at` | `TIMESTAMP` | | Last heartbeat, for the online-users count |
 | `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Account creation time |
 | `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Last update time |
 
@@ -177,6 +182,7 @@ Stores student code submissions.
 - `idx_submissions_problem_id` on `problem_id`
 - `idx_submissions_status` on `status`
 - `idx_submissions_submitted_at` on `submitted_at`
+- `idx_submissions_status_submitted_at` on `status, submitted_at` (queue position lookups)
 
 ---
 
@@ -207,8 +213,8 @@ Stores per-test-case results for each submission.
 
 | Value | Description |
 |-------|-------------|
-| `PENDING` | Submission received, not yet judged |
-| `JUDGING` | Reserved for the asynchronous worker; never written today |
+| `PENDING` | Waiting in the queue |
+| `JUDGING` | Claimed by a worker and being judged |
 | `ACCEPTED` | All test cases passed |
 | `WRONG_ANSWER` | Output did not match expected |
 | `COMPILATION_ERROR` | Source code failed to compile |
@@ -256,12 +262,15 @@ backend/src/main/resources/db/migration/
 
 Migration naming convention: `V{version}__{description}.sql`
 
-Example:
+Current migrations:
 - `V1__create_users_table.sql`
 - `V2__create_problems_table.sql`
 - `V3__create_test_cases_table.sql`
 - `V4__create_submissions_table.sql`
 - `V5__create_submission_test_results_table.sql`
+- `V6__add_email_verified_to_users.sql`
+- `V7__add_submissions_queue_index.sql`
+- `V8__add_users_last_seen_at.sql`
 
 ---
 
@@ -275,6 +284,8 @@ Example:
 ---
 
 ## 8. Backup Strategy
+
+This is the target policy. Nothing in this repository automates it; production relies on what the managed database provides.
 
 - Daily automated backups of PostgreSQL
 - Backups retained for 30 days

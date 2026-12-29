@@ -1,10 +1,12 @@
 # Free Deployment History - CodingJudge
 
+> Kept for reference: the hosting options that were compared before launch. For what runs today, see [DEPLOYMENT.md](DEPLOYMENT.md#current-production).
+
 ## Deployment Log
 
 | Date | Version | Provider | Changes | Status |
 |------|---------|----------|---------|--------|
-| $(date '+%Y-%m-%d') | 0.1.0 | - | Initial deployment preparation | Ready |
+| 2026-12-29 | 0.1.0 | Render + Neon + AWS EC2 | DOMjudge on a permanent HTTPS address; large test suites streamed | Live |
 
 ## Deployment Commands Used
 
@@ -61,9 +63,7 @@ gcloud run deploy codingjudge-frontend --source ./frontend --platform managed --
 
 - [ ] `DB_PASSWORD` - Strong random password (32+ chars)
 - [ ] `JWT_SECRET` - 256+ bit random string
-- [ ] `MAIL_USERNAME` - Gmail address
-- [ ] `MAIL_PASSWORD` - Gmail App Password (NOT account password)
-- [ ] `MAIL_FROM_NAME` - "CodingJudge"
+- [ ] `SENDGRID_API_KEY` - For one-time codes
 - [ ] `DOMAIN` - yourdomain.com
 - [ ] `JUDGE_DOCKER_IMAGE` - codingjudge/sandbox:latest
 - [ ] `SPRING_PROFILES_ACTIVE=prod`
@@ -90,7 +90,7 @@ git push origin main
 |-------|----------|
 | Backend won't start | `docker logs codingjudge-prod-backend` |
 | DB connection failed | Check `.env.prod` DB creds, verify postgres running |
-| Email not sending | Verify Gmail App Password, check backend logs |
+| Email not sending | Check `SENDGRID_API_KEY` and the backend logs |
 | SSL cert failed | Ensure port 80 open, check certbot logs |
 | Frontend 404 | Rebuild: `docker compose build frontend` |
 | Out of memory | Increase swap or reduce JVM heap |
