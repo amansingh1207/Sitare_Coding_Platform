@@ -64,6 +64,29 @@ class AdminImportPackTest {
     private TestCaseRepository testCaseRepository;
 
     @Test
+    void importKeepsLimitsSymbolsAndLineBreaksReadable() {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("pack/gamma/statement.html", "<header><h1>Gamma</h1></header>"
+                + "<p>A student&#x27;s &ldquo;best&rdquo; score,\nwrapped in the source.</p>\n"
+                + "<h3>Constraints</h3>\n<ul>\n"
+                + "  <li>1 &le; a<sub>i</sub> &le; 5&middot;10<sup>9</sup></li>\n"
+                + "  <li>k &lt; 2<sup>a*b</sup>&nbsp;&rarr; ok</li>\n</ul>\n"
+                + "<table><tr><th>s</th> <th>t</th></tr><tr><td>ab</td><td>ba</td></tr></table>"
+                + "<pre>x\ny</pre>"
+                + "<h2>Input</h2><p>n</p><h2>Output</h2><p>m</p><h2>Examples</h2>");
+
+        importPack(files, "Week 5");
+
+        assertThat(problemRepository.findBySlug("gamma").orElseThrow().getStatement()).isEqualTo(
+                "A student's \u201cbest\u201d score, wrapped in the source.\n\n"
+                        + "Constraints\n\n"
+                        + "1 \u2264 a\u1d62 \u2264 5\u00b710\u2079\n"
+                        + "k < 2^(a*b) \u2192 ok\n\n"
+                        + "s | t\nab | ba\n\n"
+                        + "x\ny");
+    }
+
+    @Test
     void importCreatesProblemsSamplesAndHidden() {
         Map<String, String> files = new LinkedHashMap<>();
         files.put("pack/alpha/statement.html", ALPHA_STATEMENT);

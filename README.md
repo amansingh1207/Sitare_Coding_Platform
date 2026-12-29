@@ -143,7 +143,7 @@ The dev server also uses http://localhost:3000. The backend reads `DB_PASSWORD`,
 ## Tests
 
 ```bash
-cd backend && mvn test                              # 313 tests
+cd backend && mvn test                              # 314 tests
 cd frontend && npm test -- --run && npm run type-check   # 114 tests
 ```
 

@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.HtmlUtils;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -390,6 +391,13 @@ public class AdminService {
         }
     }
 
+    private static final Pattern PRE_BLOCK =
+            Pattern.compile("<pre[^>]*>.*?</pre>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern SUPERSCRIPT =
+            Pattern.compile("<sup[^>]*>(.*?)</sup>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern SUBSCRIPT =
+            Pattern.compile("<sub[^>]*>(.*?)</sub>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
     private static class ParsedStatement {
         String title;
         String story;
@@ -471,37 +479,50 @@ public class AdminService {
         return m.find() ? m.group(1) : null;
     }
 
+    /**
+     * Turns statement HTML into the plain text the problem page shows. Line
+     * breaks come from the markup, not from how the source file was wrapped.
+     */
     private String paragraphsToText(String htmlFragment) {
         if (htmlFragment == null) {
             return "";
         }
-        String withBreaks = htmlFragment.replaceAll("(?i)</p\\s*>", "\n\n")
-                .replaceAll("(?i)<br\\s*/?>", "\n")
-                .replaceAll("(?i)</li\\s*>", "\n");
-        String text = stripTags(withBreaks);
+        String text = PRE_BLOCK.matcher(htmlFragment)
+                .replaceAll(m -> Matcher.quoteReplacement(m.group().replaceAll("\\r?\\n", "<br>")));
+        text = text.replaceAll("\\s+", " ")
+                .replaceAll("(?i)</t[dh]\\s*>\\s*(?=<t[dh])", " | ")
+                .replaceAll("(?i)<br\\s*/?>|</(li|tr)\\s*>", "\n")
+                .replaceAll("(?i)</?(p|h[1-6]|ul|ol|table|pre|div)(\\s[^>]*)?>", "\n\n");
+        text = stripTags(text);
         text = text.replaceAll("[ \\t\\x0B\\f\\r]+", " ");
         text = text.replaceAll("\\n ", "\n").replaceAll(" \\n", "\n");
-        text = text.replaceAll("\\n{3,}", "\n\n").trim();
-        return text;
+        return text.replaceAll("\\n{3,}", "\n\n").trim();
     }
 
     private String stripTags(String html) {
         if (html == null) {
             return "";
         }
-        String text = html.replaceAll("<[^>]*>", "");
-        return unescapeEntities(text);
+        // Dropping these tags would turn 10<sup>9</sup> into 109.
+        String text = SUPERSCRIPT.matcher(html).replaceAll(m -> Matcher.quoteReplacement(
+                raised(m.group(1), "0123456789+-\u2212in", "\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079\u207a\u207b\u207b\u2071\u207f", "^")));
+        text = SUBSCRIPT.matcher(text).replaceAll(m -> Matcher.quoteReplacement(
+                raised(m.group(1), "0123456789+-\u2212ijklmn", "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089\u208a\u208b\u208b\u1d62\u2c7c\u2096\u2097\u2098\u2099", "_")));
+        text = text.replaceAll("<[^>]*>", "");
+        return HtmlUtils.htmlUnescape(text).replace('\u00a0', ' ');
     }
 
-    private String unescapeEntities(String text) {
-        return text.replace("&le;", "\u2264")
-                .replace("&ge;", "\u2265")
-                .replace("&ne;", "\u2260")
-                .replace("&amp;", "&")
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&quot;", "\"")
-                .replace("&#39;", "'")
-                .replace("&nbsp;", " ");
+    /** Unicode super/subscript when every character has one, else a marker such as {@code 2^(a*b)}. */
+    private String raised(String html, String plain, String unicode, String marker) {
+        String text = HtmlUtils.htmlUnescape(html.replaceAll("<[^>]*>", "")).replaceAll("\\s+", "");
+        StringBuilder converted = new StringBuilder();
+        for (char c : text.toCharArray()) {
+            int index = plain.indexOf(c);
+            if (index < 0) {
+                return marker + (text.length() == 1 ? text : "(" + text + ")");
+            }
+            converted.append(unicode.charAt(index));
+        }
+        return converted.toString();
     }
 }

@@ -273,6 +273,7 @@ Current migrations:
 - `V7__add_submissions_queue_index.sql`
 - `V8__add_users_last_seen_at.sql`
 - `V9__add_function_spec_to_problems.sql`
+- `V10__repair_problem_statements.sql` (data only: fixes imported problem text)
 
 ---
 

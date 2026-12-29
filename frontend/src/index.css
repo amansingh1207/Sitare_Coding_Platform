@@ -405,6 +405,8 @@ button {
 
 .markdown {
   line-height: 1.65;
+  /* Statements are plain text: keep their paragraphs and constraint lists. */
+  white-space: pre-line;
 }
 
 .markdown p {
