@@ -5,13 +5,16 @@ import { problemsApi } from '../api/problems';
 import { submissionsApi } from '../api/submissions';
 import { ApiError } from '../api/client';
 import { CodeEditor } from '../components/CodeEditor';
+import { CodeViewer } from '../components/CodeViewer';
 import { PracticeTimer } from '../components/PracticeTimer';
 import { TestCaseResults, statusLabel } from '../components/TestCaseResults';
 import { VerdictBanner } from '../components/VerdictBanner';
 import {
   SUPPORTED_LANGUAGES,
+  buildFunctionProgram,
   detectLanguageFromFileName,
   getStarterCode,
+  hasEntryPoint,
   isSupportedLanguage,
 } from '../utils/starterCode';
 import type {
@@ -29,6 +32,11 @@ type ActionState =
 
 type ConsoleTab = 'testcase' | 'result';
 
+/** 'full': student writes everything. 'function': the I/O code is provided. */
+type CodeMode = 'full' | 'function';
+
+const CODE_MODE_KEY = 'codingjudge_code_mode';
+
 /** Backend rejects sources larger than this; the editor refuses them up front. */
 const MAX_UPLOAD_BYTES = 256 * 1024;
 
@@ -37,8 +45,17 @@ interface Draft {
   code: string;
 }
 
-function draftKey(slug: string): string {
-  return `codingjudge_draft_${slug}`;
+/** Each mode has its own draft, so switching modes never loses code. */
+function draftKey(slug: string, mode: CodeMode): string {
+  return mode === 'full' ? `codingjudge_draft_${slug}` : `codingjudge_fn_draft_${slug}`;
+}
+
+function saveDraft(slug: string, mode: CodeMode, draft: Draft): void {
+  try {
+    localStorage.setItem(draftKey(slug, mode), JSON.stringify(draft));
+  } catch {
+    // Storage full or unavailable: drafting is best-effort only.
+  }
 }
 
 /** Reads a user-selected file, preferring Blob.text with a FileReader fallback. */
@@ -62,9 +79,9 @@ function readFileText(file: File): Promise<string> {
   });
 }
 
-function loadDraft(slug: string): Draft | null {
+function loadDraft(slug: string, mode: CodeMode = 'full'): Draft | null {
   try {
-    const raw = localStorage.getItem(draftKey(slug));
+    const raw = localStorage.getItem(draftKey(slug, mode));
     if (!raw) {
       return null;
     }
@@ -84,11 +101,19 @@ export function ProblemDetailPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [language, setLanguage] = useState<Language>(() => loadDraft(slug)?.language ?? 'JAVA');
-  const [code, setCode] = useState<string>(() => {
+  const [fullLanguage, setFullLanguage] = useState<Language>(() => loadDraft(slug)?.language ?? 'JAVA');
+  const [fullCode, setFullCode] = useState<string>(() => {
     const draft = loadDraft(slug);
     return draft?.code ?? getStarterCode(draft?.language ?? 'JAVA');
   });
+  // Null until the student edits, meaning "show this problem's starter".
+  const [functionDraft, setFunctionDraft] = useState<Draft | null>(() =>
+    loadDraft(slug, 'function'),
+  );
+  const [preferredMode, setPreferredMode] = useState<CodeMode>(() =>
+    localStorage.getItem(CODE_MODE_KEY) === 'function' ? 'function' : 'full',
+  );
+  const [showDriver, setShowDriver] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [runState, setRunState] = useState<ActionState>({ kind: 'idle' });
@@ -215,8 +240,9 @@ export function ProblemDetailPage() {
   useEffect(() => {
     const draft = loadDraft(slug);
     const freshLanguage = draft?.language ?? 'JAVA';
-    setLanguage(freshLanguage);
-    setCode(draft?.code ?? getStarterCode(freshLanguage));
+    setFullLanguage(freshLanguage);
+    setFullCode(draft?.code ?? getStarterCode(freshLanguage));
+    setFunctionDraft(loadDraft(slug, 'function'));
     setRunResult(null);
     setSubmission(null);
     setCustomResult(null);
@@ -228,12 +254,38 @@ export function ProblemDetailPage() {
 
   // Autosave the draft so a refresh never loses code.
   useEffect(() => {
-    try {
-      localStorage.setItem(draftKey(slug), JSON.stringify({ language, code }));
-    } catch {
-      // Storage full or unavailable: drafting is best-effort only.
-    }
-  }, [slug, language, code]);
+    saveDraft(slug, 'full', { language: fullLanguage, code: fullCode });
+  }, [slug, fullLanguage, fullCode]);
+
+  const templates = problem?.functionTemplates ?? null;
+  const mode: CodeMode = templates && preferredMode === 'function' ? 'function' : 'full';
+  const language = mode === 'function' ? (functionDraft?.language ?? fullLanguage) : fullLanguage;
+  const code =
+    mode === 'function' && templates
+      ? (functionDraft?.code ?? templates[language].starterCode)
+      : fullCode;
+  const driverCode = mode === 'function' && templates ? templates[language].driverCode : null;
+  /** The complete program the judge receives in either mode. */
+  const sourceCode = driverCode === null ? code : buildFunctionProgram(code, driverCode);
+
+  const updateCode = useCallback(
+    (nextMode: CodeMode, draft: Draft) => {
+      if (nextMode === 'function') {
+        setFunctionDraft(draft);
+        saveDraft(slug, 'function', draft);
+      } else {
+        setFullLanguage(draft.language);
+        setFullCode(draft.code);
+      }
+    },
+    [slug],
+  );
+
+  const starterFor = useCallback(
+    (value: Language) =>
+      mode === 'function' && templates ? templates[value].starterCode : getStarterCode(value),
+    [mode, templates],
+  );
 
   const clearResults = useCallback(() => {
     setRunResult(null);
@@ -244,22 +296,34 @@ export function ProblemDetailPage() {
     setCustomState({ kind: 'idle' });
   }, []);
 
-  const handleLanguageChange = useCallback(
-    (value: string) => {
-      if (!isSupportedLanguage(value)) {
-        return;
+  const selectMode = useCallback(
+    (next: CodeMode) => {
+      setPreferredMode(next);
+      try {
+        localStorage.setItem(CODE_MODE_KEY, next);
+      } catch {
+        // Best-effort only.
       }
-      setLanguage(value);
-      setCode(getStarterCode(value));
       clearResults();
     },
     [clearResults],
   );
 
+  const handleLanguageChange = useCallback(
+    (value: string) => {
+      if (!isSupportedLanguage(value)) {
+        return;
+      }
+      updateCode(mode, { language: value, code: starterFor(value) });
+      clearResults();
+    },
+    [clearResults, mode, starterFor, updateCode],
+  );
+
   const handleReset = useCallback(() => {
-    setCode(getStarterCode(language));
+    updateCode(mode, { language, code: starterFor(language) });
     clearResults();
-  }, [language, clearResults]);
+  }, [language, clearResults, mode, starterFor, updateCode]);
 
   const handleFileUpload = useCallback(
     async (file: File) => {
@@ -272,17 +336,20 @@ export function ProblemDetailPage() {
       }
       try {
         const text = await readFileText(file);
-        const detected = detectLanguageFromFileName(file.name);
-        if (detected) {
-          setLanguage(detected);
+        const uploaded = { language: detectLanguageFromFileName(file.name) ?? language, code: text };
+        if (mode === 'function' && hasEntryPoint(text)) {
+          // A complete program would clash with the provided I/O code.
+          updateCode('full', uploaded);
+          selectMode('full');
+        } else {
+          updateCode(mode, uploaded);
+          clearResults();
         }
-        setCode(text);
-        clearResults();
       } catch {
         setUploadError('Could not read the file. Please try again.');
       }
     },
-    [clearResults],
+    [clearResults, language, mode, selectMode, updateCode],
   );
 
   const handleRun = useCallback(async () => {
@@ -296,7 +363,7 @@ export function ProblemDetailPage() {
       const result = await submissionsApi.runCode({
         problemId: problem.id,
         language,
-        sourceCode: code,
+        sourceCode,
       });
       setRunResult(result);
       setRunState({ kind: 'idle' });
@@ -306,7 +373,7 @@ export function ProblemDetailPage() {
         message: err instanceof Error ? err.message : 'Run failed',
       });
     }
-  }, [problem, language, code]);
+  }, [problem, language, sourceCode]);
 
   const handleSubmit = useCallback(async () => {
     if (!problem) {
@@ -320,7 +387,7 @@ export function ProblemDetailPage() {
       const ref = await submissionsApi.submit({
         problemId: problem.id,
         language,
-        sourceCode: code,
+        sourceCode,
       });
       const judged = await submissionsApi.pollUntilJudged(ref.id, setSubmitProgress);
       setSubmission(judged);
@@ -332,7 +399,7 @@ export function ProblemDetailPage() {
         message: err instanceof Error ? err.message : 'Submit failed',
       });
     }
-  }, [problem, language, code]);
+  }, [problem, language, sourceCode]);
 
   const handleCustomRun = useCallback(async () => {
     if (!problem) {
@@ -344,7 +411,7 @@ export function ProblemDetailPage() {
       const result = await submissionsApi.runCustomInput({
         problemId: problem.id,
         language,
-        sourceCode: code,
+        sourceCode,
         stdin: customInput,
       });
       setCustomResult(result);
@@ -355,7 +422,7 @@ export function ProblemDetailPage() {
         message: err instanceof Error ? err.message : 'Custom run failed',
       });
     }
-  }, [problem, language, code, customInput]);
+  }, [problem, language, sourceCode, customInput]);
 
   if (loading) {
     return <p>Loading problem...</p>;
@@ -429,6 +496,28 @@ export function ProblemDetailPage() {
 
       <section className="lc-pane lc-pane--right" style={{ flex: '1 1 0', minWidth: 0 }}>
         <div className="lc-editor-bar">
+          {templates && (
+            <div className="lc-mode" role="group" aria-label="Code mode">
+              <button
+                type="button"
+                aria-pressed={mode === 'full'}
+                onClick={() => selectMode('full')}
+                disabled={busy}
+                title="Write the whole program, including input and output"
+              >
+                Full Program
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === 'function'}
+                onClick={() => selectMode('function')}
+                disabled={busy}
+                title="Write only the function; input and output are handled for you"
+              >
+                Function Only
+              </button>
+            </div>
+          )}
           <label>
             Language
             <select
@@ -485,7 +574,29 @@ export function ProblemDetailPage() {
 
         {/* Remount on problem/language switch so the editor always opens
             at line 1 with folds cleared instead of inheriting old scroll. */}
-        <CodeEditor key={`${slug}:${language}`} language={language} value={code} onChange={setCode} />
+        <CodeEditor
+          key={`${slug}:${mode}:${language}`}
+          language={language}
+          value={code}
+          onChange={(value) => updateCode(mode, { language, code: value })}
+        />
+
+        {driverCode !== null && (
+          <div className="lc-driver">
+            <button
+              type="button"
+              className="lc-driver__toggle"
+              aria-expanded={showDriver}
+              onClick={() => setShowDriver((shown) => !shown)}
+            >
+              {showDriver ? 'Hide I/O Code' : 'Show I/O Code'}
+            </button>
+            <span className="help-text">
+              Reads the input, calls your function and prints the result. Added automatically.
+            </span>
+            {showDriver && <CodeViewer language={language} code={driverCode} height="200px" />}
+          </div>
+        )}
 
         <div
           className="lc-splitter lc-splitter--h"

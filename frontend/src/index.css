@@ -497,6 +497,52 @@ button {
   overflow: auto;
 }
 
+/* ---------- Full program / function only ---------- */
+
+.lc-mode {
+  display: flex;
+  border: 1px solid var(--lc-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.lc-mode button {
+  border: none;
+  background: none;
+  color: var(--lc-muted);
+  font-size: 0.85rem;
+  padding: 0.25rem 0.6rem;
+}
+
+.lc-mode button[aria-pressed='true'] {
+  background: var(--lc-border);
+  color: var(--lc-text);
+  font-weight: 600;
+}
+
+.lc-driver {
+  flex-shrink: 0;
+  border-top: 1px solid var(--lc-border);
+  padding: 0.3rem 0.75rem;
+}
+
+.lc-driver .help-text {
+  font-size: 0.8rem;
+}
+
+.lc-driver__toggle {
+  border: none;
+  background: none;
+  padding: 0.2rem 0.6rem 0.2rem 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--lc-text);
+}
+
+.lc-driver .code-viewer {
+  margin: 0.3rem 0;
+}
+
 /* ---------- Draggable splitters ---------- */
 
 .lc-splitter {

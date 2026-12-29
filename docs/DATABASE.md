@@ -130,6 +130,7 @@ Stores programming problems.
 | `week_label` | `VARCHAR(50)` | `NOT NULL` | e.g., `Week 1`, `Week 2` |
 | `time_limit_ms` | `INTEGER` | `NOT NULL DEFAULT 2000` | Execution time limit (ms) |
 | `memory_limit_mb` | `INTEGER` | `NOT NULL DEFAULT 256` | Memory limit (MB) |
+| `function_spec` | `TEXT` | | JSON from the pack's `function.json`; see `FUNCTION_MODE.md` |
 | `created_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Creation time |
 | `updated_at` | `TIMESTAMP` | `NOT NULL DEFAULT NOW()` | Last update time |
 

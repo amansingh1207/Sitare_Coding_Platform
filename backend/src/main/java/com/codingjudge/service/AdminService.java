@@ -12,6 +12,7 @@ import com.codingjudge.repository.ProblemRepository;
 import com.codingjudge.repository.SubmissionRepository;
 import com.codingjudge.repository.TestCaseRepository;
 import com.codingjudge.repository.UserRepository;
+import com.codingjudge.template.FunctionSpec;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,7 @@ import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -103,12 +105,14 @@ public class AdminService {
      * pack-root/
      *   A-notes-chain/
      *     statement.html
+     *     function.json          (optional: enables function-only mode)
      *     tests/sample/*.in + *.ans
      *     tests/secret/*.in + *.ans
      *   B-power-cut/
      *     ...
      * </pre>
-     * Problems whose slug already exists are skipped and reported.
+     * Problems whose slug already exists are skipped and reported, except that
+     * a function.json is still applied so older problems can gain function mode.
      *
      * Memory stays bounded no matter how large the pack is: the upload is
      * spooled to a temp file and every test file is streamed straight into
@@ -156,9 +160,17 @@ public class AdminService {
                 String baseName = folder.contains("/") ? folder.substring(folder.lastIndexOf('/') + 1) : folder;
                 String slug = sanitizeSlug(baseName);
 
-                if (problemRepository.existsBySlug(slug)) {
+                String functionSpec = readFunctionSpec(zip, folder);
+
+                Optional<Problem> existing = problemRepository.findBySlug(slug);
+                if (existing.isPresent()) {
+                    if (functionSpec != null) {
+                        existing.get().setFunctionSpec(functionSpec);
+                        problemRepository.save(existing.get());
+                    }
                     results.add(new ImportedProblemSummary(slug, baseName, "SKIPPED", 0, 0,
-                            "Problem already exists"));
+                            functionSpec == null ? "Problem already exists"
+                                    : "Problem already exists; function template updated"));
                     continue;
                 }
 
@@ -176,6 +188,7 @@ public class AdminService {
                 problem.setWeekLabel(weekLabel.trim());
                 problem.setTimeLimitMs(parsed.timeLimitMs != null ? parsed.timeLimitMs : timeLimitMs);
                 problem.setMemoryLimitMb(memoryLimitMb);
+                problem.setFunctionSpec(functionSpec);
                 Problem saved = problemRepository.save(problem);
 
                 Map<String, String[]> sampleFiles = collectTestEntryNames(entryNames, folder, "sample");
@@ -224,6 +237,21 @@ public class AdminService {
             } catch (IOException ignored) {
             }
         }
+    }
+
+    /** Returns the folder's validated function.json, or null when it has none. */
+    private String readFunctionSpec(ZipFile zip, String folder) throws IOException {
+        String entryName = folder.isEmpty() ? "function.json" : folder + "/function.json";
+        if (zip.getEntry(entryName) == null) {
+            return null;
+        }
+        String json = readEntryText(zip, entryName);
+        try {
+            FunctionSpec.parse(json);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(entryName + ": " + e.getMessage());
+        }
+        return json;
     }
 
     /**

@@ -1,8 +1,11 @@
 package com.codingjudge.model.dto.response;
 
 import com.codingjudge.model.entity.Problem;
+import com.codingjudge.model.enums.Language;
+import com.codingjudge.template.FunctionTemplate;
 
 import java.util.List;
+import java.util.Map;
 
 public class ProblemDetailResponse {
 
@@ -18,8 +21,11 @@ public class ProblemDetailResponse {
     private Integer timeLimitMs;
     private Integer memoryLimitMb;
     private List<SampleTestCaseResponse> sampleTestCases;
+    /** Per-language function-mode code; null when only full programs are supported. */
+    private Map<Language, FunctionTemplate> functionTemplates;
 
-    public static ProblemDetailResponse from(Problem problem, List<SampleTestCaseResponse> samples) {
+    public static ProblemDetailResponse from(Problem problem, List<SampleTestCaseResponse> samples,
+                                             Map<Language, FunctionTemplate> functionTemplates) {
         ProblemDetailResponse response = new ProblemDetailResponse();
         response.id = problem.getId();
         response.slug = problem.getSlug();
@@ -33,6 +39,7 @@ public class ProblemDetailResponse {
         response.timeLimitMs = problem.getTimeLimitMs();
         response.memoryLimitMb = problem.getMemoryLimitMb();
         response.sampleTestCases = samples;
+        response.functionTemplates = functionTemplates;
         return response;
     }
 
@@ -82,5 +89,9 @@ public class ProblemDetailResponse {
 
     public List<SampleTestCaseResponse> getSampleTestCases() {
         return sampleTestCases;
+    }
+
+    public Map<Language, FunctionTemplate> getFunctionTemplates() {
+        return functionTemplates;
     }
 }
