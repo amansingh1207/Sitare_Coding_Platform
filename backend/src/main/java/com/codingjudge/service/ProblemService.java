@@ -8,6 +8,7 @@ import com.codingjudge.model.entity.Problem;
 import com.codingjudge.model.enums.Difficulty;
 import com.codingjudge.repository.ProblemRepository;
 import com.codingjudge.repository.TestCaseRepository;
+import com.codingjudge.template.FunctionTemplateService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,11 +22,14 @@ public class ProblemService {
 
     private final ProblemRepository problemRepository;
     private final TestCaseRepository testCaseRepository;
+    private final FunctionTemplateService functionTemplateService;
 
     public ProblemService(ProblemRepository problemRepository,
-                          TestCaseRepository testCaseRepository) {
+                          TestCaseRepository testCaseRepository,
+                          FunctionTemplateService functionTemplateService) {
         this.problemRepository = problemRepository;
         this.testCaseRepository = testCaseRepository;
+        this.functionTemplateService = functionTemplateService;
     }
 
     @Transactional(readOnly = true)
@@ -48,7 +52,8 @@ public class ProblemService {
                 .stream()
                 .map(SampleTestCaseResponse::from)
                 .toList();
-        return ProblemDetailResponse.from(problem, samples);
+        return ProblemDetailResponse.from(problem, samples,
+                functionTemplateService.templatesFor(problem));
     }
 
     private Difficulty parseDifficulty(String difficulty) {

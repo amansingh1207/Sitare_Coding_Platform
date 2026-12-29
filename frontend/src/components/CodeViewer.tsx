@@ -14,20 +14,21 @@ const LANGUAGE_EXTENSIONS = {
 interface CodeViewerProps {
   language: Language;
   code: string;
+  height?: string;
 }
 
 /**
- * Read-only, syntax-highlighted view of submitted source code.
- * Submitted code is displayed verbatim rather than executed here.
+ * Read-only, syntax-highlighted view of source code.
+ * Code is displayed verbatim rather than executed here.
  */
-export function CodeViewer({ language, code }: CodeViewerProps) {
+export function CodeViewer({ language, code, height = '360px' }: CodeViewerProps) {
   const extensions = useMemo(() => [LANGUAGE_EXTENSIONS[language]()], [language]);
 
   return (
     <div className="code-viewer">
       <CodeMirror
         value={code}
-        height="360px"
+        height={height}
         extensions={extensions}
         readOnly
         basicSetup={{

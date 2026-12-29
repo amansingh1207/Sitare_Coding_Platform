@@ -44,6 +44,19 @@ export function getStarterCode(language: Language): string {
   return STARTER_TEMPLATES[language];
 }
 
+/**
+ * Joins a student's function with the provided I/O code. The student's code goes
+ * first so compiler line numbers match the editor.
+ */
+export function buildFunctionProgram(functionCode: string, driverCode: string): string {
+  return `${functionCode.trimEnd()}\n\n${driverCode}`;
+}
+
+/** Whether code brings its own entry point, i.e. is a full program. */
+export function hasEntryPoint(code: string): boolean {
+  return /\bclass\s+Main\b|\bint\s+main\s*\(|__name__\s*==/.test(code);
+}
+
 export function isSupportedLanguage(value: string): value is Language {
   return value === 'JAVA' || value === 'CPP' || value === 'PYTHON';
 }

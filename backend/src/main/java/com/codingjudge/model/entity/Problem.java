@@ -57,6 +57,10 @@ public class Problem {
     @Column(name = "memory_limit_mb", nullable = false)
     private Integer memoryLimitMb = 256;
 
+    /** JSON function-mode description; null when none was imported. */
+    @Column(name = "function_spec", columnDefinition = "TEXT")
+    private String functionSpec;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -163,6 +167,14 @@ public class Problem {
 
     public void setMemoryLimitMb(Integer memoryLimitMb) {
         this.memoryLimitMb = memoryLimitMb;
+    }
+
+    public String getFunctionSpec() {
+        return functionSpec;
+    }
+
+    public void setFunctionSpec(String functionSpec) {
+        this.functionSpec = functionSpec;
     }
 
     public Instant getCreatedAt() {

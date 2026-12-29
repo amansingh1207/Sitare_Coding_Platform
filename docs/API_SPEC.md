@@ -285,11 +285,18 @@ Get full details of a specific problem, including sample test cases.
         "inputData": "2\n3\n1 2 3\n4\n1 2 3 4",
         "expectedOutput": "6\n10"
       }
-    ]
+    ],
+    "functionTemplates": {
+      "JAVA": { "starterCode": "class Solution { ... }", "driverCode": "public class Main { ... }" },
+      "CPP": { "starterCode": "...", "driverCode": "..." },
+      "PYTHON": { "starterCode": "...", "driverCode": "..." }
+    }
   },
   "error": null
 }
 ```
+
+`functionTemplates` is `null` when the problem only supports full programs. In function mode the client sends `starterCode` (as edited) followed by `driverCode` as the ordinary `sourceCode`; see `FUNCTION_MODE.md`.
 
 **Note:** Only sample test cases (`is_sample = true`) are returned. Hidden test cases are never exposed.
 

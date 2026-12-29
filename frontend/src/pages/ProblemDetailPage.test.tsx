@@ -15,6 +15,10 @@ vi.mock('../components/CodeEditor', () => ({
   ),
 }));
 
+vi.mock('../components/CodeViewer', () => ({
+  CodeViewer: ({ code }: { code: string }) => <pre data-testid="io-code">{code}</pre>,
+}));
+
 const PROBLEM: ProblemDetail = {
   id: 3,
   slug: 'sum-two',
@@ -28,6 +32,15 @@ const PROBLEM: ProblemDetail = {
   timeLimitMs: 2000,
   memoryLimitMb: 256,
   sampleTestCases: [{ id: 1, inputData: '3 4', expectedOutput: '7' }],
+};
+
+const FUNCTION_PROBLEM: ProblemDetail = {
+  ...PROBLEM,
+  functionTemplates: {
+    JAVA: { starterCode: 'class Solution { /* java */ }', driverCode: 'JAVA_DRIVER' },
+    CPP: { starterCode: 'class Solution { /* cpp */ };', driverCode: 'CPP_DRIVER' },
+    PYTHON: { starterCode: 'class Solution: pass', driverCode: 'PYTHON_DRIVER' },
+  },
 };
 
 const RUN_ACCEPTED: RunResult = {
@@ -363,5 +376,93 @@ describe('ProblemDetailPage', () => {
 
     expect(await screen.findByText(/too large/)).toBeTruthy();
     localStorage.clear();
+  });
+
+  describe('function mode', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    const editor = () => screen.getByLabelText('code') as HTMLTextAreaElement;
+    const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+    async function renderFunctionProblem() {
+      mockFetch.mockResolvedValueOnce(ok(FUNCTION_PROBLEM));
+      await renderPage();
+    }
+
+    it('is not offered when the problem has no templates', async () => {
+      localStorage.setItem('codingjudge_code_mode', 'function');
+      mockFetch.mockResolvedValueOnce(ok(PROBLEM));
+      await renderPage();
+
+      expect(screen.queryByRole('button', { name: 'Function Only' })).toBeNull();
+      expect(editor().value).toContain('class Main');
+    });
+
+    it('starts with the full program and shows only the function on click', async () => {
+      await renderFunctionProblem();
+      expect(editor().value).toContain('class Main');
+
+      click('Function Only');
+      expect(editor().value).toBe('class Solution { /* java */ }');
+
+      expect(screen.queryByTestId('io-code')).toBeNull();
+      click('Show I/O Code');
+      expect(screen.getByTestId('io-code').textContent).toBe('JAVA_DRIVER');
+    });
+
+    it('sends the function followed by the I/O code to every judge endpoint', async () => {
+      await renderFunctionProblem();
+      click('Function Only');
+      fireEvent.change(editor(), { target: { value: 'my function' } });
+
+      mockFetch.mockResolvedValueOnce(ok(RUN_ACCEPTED));
+      click('Run Code');
+      await screen.findByText('Run result:');
+      mockFetch.mockResolvedValueOnce(ok({ id: 42, status: 'PENDING', submittedAt: 'now' }));
+      mockFetch.mockResolvedValueOnce(ok(SUBMISSION_ACCEPTED));
+      click('Submit Code');
+      await waitFor(() => expect(screen.getAllByText(/Submission #42/).length).toBe(2));
+      fireEvent.click(screen.getByRole('tab', { name: 'Testcase' }));
+      mockFetch.mockResolvedValueOnce(ok({ status: 'ACCEPTED', output: '7', runtimeMs: 42 }));
+      click('Run with Custom Input');
+      await screen.findByText(/42 ms/);
+
+      const sent = calls().filter((c) => c.body !== null);
+      expect(sent.map((c) => c.body?.sourceCode)).toEqual(
+        Array(3).fill('my function\n\nJAVA_DRIVER'),
+      );
+    });
+
+    it('keeps a separate draft for each mode', async () => {
+      await renderFunctionProblem();
+      fireEvent.change(editor(), { target: { value: 'full draft' } });
+      click('Function Only');
+      fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'PYTHON' } });
+      expect(editor().value).toBe('class Solution: pass');
+      fireEvent.change(editor(), { target: { value: 'function draft' } });
+
+      click('Full Program');
+      expect(editor().value).toBe('full draft');
+      expect((screen.getByLabelText('Language') as HTMLSelectElement).value).toBe('JAVA');
+
+      cleanup();
+      await renderFunctionProblem();
+      click('Function Only');
+      expect(editor().value).toBe('function draft');
+    });
+
+    it('opens an uploaded complete program in full mode', async () => {
+      await renderFunctionProblem();
+      click('Function Only');
+      fireEvent.change(screen.getByLabelText('Upload code file'), {
+        target: { files: [new File(['int main() {}'], 'a.cpp')] },
+      });
+
+      await waitFor(() => expect(editor().value).toBe('int main() {}'));
+      expect(
+        screen.getByRole('button', { name: 'Full Program' }).getAttribute('aria-pressed'),
+      ).toBe('true');
+    });
   });
 });

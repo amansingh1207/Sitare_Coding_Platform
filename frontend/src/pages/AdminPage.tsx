@@ -151,7 +151,8 @@ export function AdminPage() {
         <p className="help-text">
           Upload a professor&apos;s contest ZIP. Each problem folder must contain a{' '}
           <code>statement.html</code> and a <code>tests/sample</code> + <code>tests/secret</code>{' '}
-          folder with <code>.in</code>/<code>.ans</code> pairs. Problems, sample tests and hidden
+          folder with <code>.in</code>/<code>.ans</code> pairs. An optional{' '}
+          <code>function.json</code> lets students write only the function. Problems, sample tests and hidden
           tests are all created automatically. Title, difficulty and time limit are read from each
           statement; the fields below are used as fallbacks and for the week label.
         </p>

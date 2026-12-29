@@ -1,0 +1,85 @@
+{
+  "frog-1": {
+    "name": "minCost", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "h", "type": "int[]", "size": "n"}
+    ]
+  },
+  "is-subsequence": {
+    "name": "isSubsequence", "returns": "bool",
+    "input": [
+      {"name": "s", "type": "line"},
+      {"name": "t", "type": "line"}
+    ]
+  },
+  "minimum-path-sum": {
+    "name": "minPathSum", "returns": "int",
+    "input": [
+      {"name": "m", "type": "int", "pass": false},
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "grid", "type": "int[][]", "rows": "m", "cols": "n"}
+    ]
+  },
+  "vacation": {
+    "name": "maxHappiness", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "activities", "type": "int[][]", "rows": "n", "cols": "3"}
+    ]
+  },
+  "acode": {
+    "name": "countDecodings", "returns": "long", "until": "0",
+    "input": [{"name": "digits", "type": "string"}]
+  },
+  "aibohp": {
+    "name": "minInsertions", "returns": "int", "multiTest": true,
+    "input": [{"name": "s", "type": "string"}]
+  },
+  "altseq": {
+    "name": "longestAlternating", "returns": "int",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "a", "type": "int[]", "size": "n"}
+    ]
+  },
+  "bytesm2": {
+    "name": "maxStones", "returns": "long", "multiTest": true,
+    "input": [
+      {"name": "h", "type": "int", "pass": false},
+      {"name": "w", "type": "int", "pass": false},
+      {"name": "grid", "type": "int[][]", "rows": "h", "cols": "w"}
+    ]
+  },
+  "gcd-of-two": {
+    "name": "gcd", "returns": "int",
+    "input": [
+      {"name": "a", "type": "int"},
+      {"name": "b", "type": "int"}
+    ]
+  },
+  "fizzbuzz": {
+    "name": "fizzBuzz", "returns": "string[]", "separator": "newline",
+    "input": [{"name": "n", "type": "int"}]
+  },
+  "count-vowels": {
+    "name": "countVowels", "returns": "int",
+    "input": [{"name": "text", "type": "line"}]
+  },
+  "is-palindrome": {
+    "name": "isPalindrome", "returns": "bool", "trueText": "YES", "falseText": "NO",
+    "input": [{"name": "s", "type": "line"}]
+  },
+  "rotate-array": {
+    "name": "rotate", "returns": "int[]",
+    "input": [
+      {"name": "n", "type": "int", "pass": false},
+      {"name": "k", "type": "int"},
+      {"name": "a", "type": "int[]", "size": "n"}
+    ]
+  },
+  "fibonacci-mod": {
+    "name": "fibonacci", "returns": "int",
+    "input": [{"name": "n", "type": "int"}]
+  }
+}

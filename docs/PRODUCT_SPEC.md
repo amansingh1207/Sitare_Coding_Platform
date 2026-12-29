@@ -69,6 +69,7 @@ This creates a gap: students cannot practice effectively, cannot learn from thei
 | FR-13 | Editor provides syntax highlighting | Should |
 | FR-14 | Students can reset to default starter code | Should |
 | FR-15 | Language system is extensible for future languages | Must |
+| FR-15a | Students can choose between writing the full program and writing only a function, with the I/O code provided and viewable | Should |
 
 ### 4.3 Run Code
 

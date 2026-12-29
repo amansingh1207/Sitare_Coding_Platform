@@ -62,12 +62,21 @@ export interface SampleTestCase {
   expectedOutput: string;
 }
 
+export interface FunctionTemplate {
+  /** What the student edits. */
+  starterCode: string;
+  /** Provided I/O code, appended after the student's code. */
+  driverCode: string;
+}
+
 export interface ProblemDetail extends ProblemSummary {
   statement: string;
   inputFormat: string;
   outputFormat: string;
   constraints: string | null;
   sampleTestCases: SampleTestCase[];
+  /** Absent when the problem only supports writing the full program. */
+  functionTemplates?: Record<Language, FunctionTemplate> | null;
 }
 
 export interface TestCaseResult {

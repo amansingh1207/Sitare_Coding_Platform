@@ -130,6 +130,34 @@ class AdminImportPackTest {
     }
 
     @Test
+    void functionJsonIsStoredAndCanBeAddedToAnExistingProblem() {
+        String spec = "{\"name\":\"twice\",\"returns\":\"int\","
+                + "\"input\":[{\"name\":\"n\",\"type\":\"int\"}]}";
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("delta/statement.html", ALPHA_STATEMENT);
+        importPack(files, "Week 5");
+        assertThat(problemRepository.findBySlug("delta").orElseThrow().getFunctionSpec()).isNull();
+
+        files.put("delta/function.json", spec);
+        ImportPackResponse again = importPack(files, "Week 5");
+
+        assertThat(again.getProblems().get(0).getStatus()).isEqualTo("SKIPPED");
+        assertThat(again.getProblems().get(0).getMessage()).contains("function template updated");
+        assertThat(problemRepository.findBySlug("delta").orElseThrow().getFunctionSpec()).isEqualTo(spec);
+    }
+
+    @Test
+    void invalidFunctionJsonIsRejectedByFileName() {
+        Map<String, String> files = new LinkedHashMap<>();
+        files.put("epsilon/statement.html", ALPHA_STATEMENT);
+        files.put("epsilon/function.json", "{\"name\":\"f\"}");
+
+        assertThatThrownBy(() -> importPack(files, "Week 5"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("epsilon/function.json");
+    }
+
+    @Test
     void importManyPairsKeepsOrderAcrossFlushes() {
         Map<String, String> files = new LinkedHashMap<>();
         files.put("bulk/statement.html", ALPHA_STATEMENT);
