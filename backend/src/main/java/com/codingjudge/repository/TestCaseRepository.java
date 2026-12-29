@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface TestCaseRepository extends JpaRepository<TestCase, Long> {
 
@@ -29,4 +30,15 @@ public interface TestCaseRepository extends JpaRepository<TestCase, Long> {
      */
     @Query("SELECT t.id FROM TestCase t WHERE t.problem.id = :problemId ORDER BY t.sortOrder")
     List<Long> findIdsByProblemIdOrderBySortOrderAsc(@Param("problemId") Long problemId);
+
+    /** The whole suite in order, without any of its text. */
+    @Query("SELECT new com.codingjudge.repository.TestCaseOutline("
+            + "t.id, t.sample, t.sortOrder, LENGTH(t.inputData), LENGTH(t.expectedOutput)) "
+            + "FROM TestCase t WHERE t.problem.id = :problemId ORDER BY t.sortOrder, t.id")
+    List<TestCaseOutline> findOutlinesByProblemId(@Param("problemId") Long problemId);
+
+    /** One case's text, unmanaged so it can be collected right after use. */
+    @Query("SELECT new com.codingjudge.repository.TestCaseContent(t.inputData, t.expectedOutput) "
+            + "FROM TestCase t WHERE t.id = :id")
+    Optional<TestCaseContent> findContentById(@Param("id") Long id);
 }

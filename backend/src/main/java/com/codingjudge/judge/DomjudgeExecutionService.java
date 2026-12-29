@@ -7,6 +7,8 @@ import com.codingjudge.model.entity.Problem;
 import com.codingjudge.model.entity.TestCase;
 import com.codingjudge.model.enums.Language;
 import com.codingjudge.model.enums.SubmissionStatus;
+import com.codingjudge.repository.TestCaseOutline;
+import com.codingjudge.repository.TestCaseRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,7 +61,8 @@ public class DomjudgeExecutionService implements CodeExecutionService {
             @Value("${domjudge.user:}") String username,
             @Value("${domjudge.password:}") String password,
             @Value("${domjudge.poll-ms:2000}") long pollIntervalMs,
-            @Value("${domjudge.max-wait-ms:300000}") long maxWaitMs) {
+            @Value("${domjudge.max-wait-ms:300000}") long maxWaitMs,
+            TestCaseRepository testCaseRepository) {
         if (baseUrl == null || baseUrl.isBlank()) {
             throw new IllegalArgumentException(
                     "execution.provider=domjudge needs domjudge.base-url (DOMJUDGE_BASE_URL)");
@@ -74,7 +77,8 @@ public class DomjudgeExecutionService implements CodeExecutionService {
         }
         DomjudgeClient created = new DomjudgeClient(baseUrl, username, password);
         this.client = created;
-        this.mirror = new DomjudgeProblemMirror(created, contest);
+        this.mirror = new DomjudgeProblemMirror(created, contest,
+                TestSuiteSource.from(testCaseRepository));
         this.contest = contest;
         this.pollIntervalMs = pollIntervalMs;
         this.maxWaitMs = maxWaitMs;
@@ -124,9 +128,10 @@ public class DomjudgeExecutionService implements CodeExecutionService {
     @Override
     public List<ExecutionResult> judgeTestCases(Problem problem, List<TestCase> requested,
                                                String sourceCode, LanguageExecutor executor) {
-        List<TestCase> full = orderedFull(problem);
+        // Same deterministic order the mirror packages with.
+        List<TestCaseOutline> full = mirror.orderedCases(problem);
         try {
-            String domId = mirror.ensure(problem);
+            String domId = mirror.ensure(problem, full);
             String languageId = resolveLanguageId(executor);
             String entryPoint = entryPoint(executor, sourceCode);
             String sid = client.submit(contest, languageId, domId,
@@ -140,11 +145,6 @@ public class DomjudgeExecutionService implements CodeExecutionService {
             return errorAll(requested.size(),
                     "Execution service error: " + e.getMessage());
         }
-    }
-
-    /** Full problem order, same deterministic rule the mirror packages with. */
-    private static List<TestCase> orderedFull(Problem problem) {
-        return DomjudgeProblemMirror.orderedCases(problem);
     }
 
     private String sourceFileName(LanguageExecutor executor) {
@@ -190,7 +190,7 @@ public class DomjudgeExecutionService implements CodeExecutionService {
         });
     }
 
-    private List<ExecutionResult> translate(List<TestCase> requested, List<TestCase> full,
+    private List<ExecutionResult> translate(List<TestCase> requested, List<TestCaseOutline> full,
                                            JsonNode judgement, String sid) {
         String verdict = judgement.path("judgement_type_id").asText("");
         if ("CE".equals(verdict)) {
@@ -231,7 +231,7 @@ public class DomjudgeExecutionService implements CodeExecutionService {
         // requested ⊆ full, matched by stable id; runs follow full order.
         Map<Long, Integer> fullIndex = new HashMap<>();
         for (int i = 0; i < full.size(); i++) {
-            fullIndex.put(full.get(i).getId(), i);
+            fullIndex.put(full.get(i).id(), i);
         }
         List<ExecutionResult> results = new ArrayList<>(requested.size());
         for (TestCase wanted : requested) {

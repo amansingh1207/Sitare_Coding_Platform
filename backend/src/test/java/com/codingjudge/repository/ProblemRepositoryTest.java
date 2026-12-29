@@ -55,6 +55,20 @@ class ProblemRepositoryTest {
     }
 
     @Test
+    void outlinesListTheSuiteInOrderAndContentReadsOneCase() {
+        Problem problem = problemRepository.save(newProblem("big", "Big", Difficulty.HARD, "Week 1"));
+        TestCase later = testCaseRepository.save(newTestCase(problem, "12345", "xy", false, 2));
+        TestCase first = testCaseRepository.save(newTestCase(problem, "1", "abc", true, 1));
+
+        assertThat(testCaseRepository.findOutlinesByProblemId(problem.getId())).containsExactly(
+                new TestCaseOutline(first.getId(), true, 1, 1, 3),
+                new TestCaseOutline(later.getId(), false, 2, 5, 2));
+        assertThat(testCaseRepository.findContentById(later.getId()))
+                .contains(new TestCaseContent("12345", "xy"));
+        assertThat(testCaseRepository.findContentById(-1L)).isEmpty();
+    }
+
+    @Test
     void filterByWeekAndDifficulty() {
         problemRepository.save(newProblem("p1", "Alpha", Difficulty.EASY, "Week 1"));
         problemRepository.save(newProblem("p2", "Beta", Difficulty.MEDIUM, "Week 1"));

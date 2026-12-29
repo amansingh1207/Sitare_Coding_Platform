@@ -91,7 +91,6 @@ class SubmissionServiceQueueTest {
         Submission submission = queuedSubmission();
         when(submissionRepository.claimQueued(eq(7L), any(), any())).thenReturn(1);
         when(submissionRepository.findById(7L)).thenReturn(Optional.of(submission));
-        when(judgeEngine.handlesProblemsNatively()).thenReturn(false);
         when(judgeEngine.judgeStreaming(any())).thenAnswer(invocation -> {
             Submission judged = invocation.getArgument(0);
             judged.setStatus(SubmissionStatus.ACCEPTED);
@@ -108,11 +107,12 @@ class SubmissionServiceQueueTest {
     }
 
     @Test
-    void nativeProviderInitializesFullSuiteBeforeStreaming() {
+    void workerNeverLoadsTheTestSuite() {
         Submission submission = queuedSubmission();
+        Problem problem = spy(submission.getProblem());
+        submission.setProblem(problem);
         when(submissionRepository.claimQueued(eq(7L), any(), any())).thenReturn(1);
         when(submissionRepository.findById(7L)).thenReturn(Optional.of(submission));
-        when(judgeEngine.handlesProblemsNatively()).thenReturn(true);
         when(judgeEngine.judgeStreaming(any())).thenAnswer(invocation -> {
             Submission judged = invocation.getArgument(0);
             judged.setStatus(SubmissionStatus.ACCEPTED);
@@ -124,6 +124,8 @@ class SubmissionServiceQueueTest {
         submissionService.judgeQueued(7L);
 
         verify(judgeEngine).judgeStreaming(any());
+        // Suites can exceed the heap: the judge reads them case by case.
+        verify(problem, never()).getTestCases();
         ArgumentCaptor<Submission> saved = ArgumentCaptor.forClass(Submission.class);
         verify(submissionRepository).save(saved.capture());
         assertThat(saved.getValue().getStatus()).isEqualTo(SubmissionStatus.ACCEPTED);

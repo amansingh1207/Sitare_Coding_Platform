@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -33,6 +34,9 @@ import java.util.List;
 public class DomjudgeClient {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    /** Upload plus server-side unpacking of a big suite outlasts a normal call. */
+    private static final Duration IMPORT_TIMEOUT = Duration.ofMinutes(5);
 
     private final String baseUrl;
     private final String authHeader;
@@ -160,11 +164,11 @@ public class DomjudgeClient {
      * mirror short-name); a fixed name collides on the second import with
      * {@code problem.externalid: This value is already used.}
      */
-    public String importProblem(String contest, String zipFilename, byte[] packageZip) {
+    public String importProblem(String contest, String zipFilename, Path packageZip) {
         String boundary = "DomjudgeBoundary" + System.nanoTime();
-        byte[] body = multipart(boundary, "zip", zipFilename, "application/zip", packageZip);
         HttpResponse<String> response = sendMultipart(
-                "/contests/" + contest + "/problems", boundary, body);
+                "/contests/" + contest + "/problems", boundary,
+                multipart(boundary, "zip", zipFilename, "application/zip", packageZip));
         if (response.statusCode() == 401 || response.statusCode() == 403) {
             throw new DomjudgeAuthException("DOMjudge rejected credentials (HTTP "
                     + response.statusCode() + ")");
@@ -201,19 +205,21 @@ public class DomjudgeClient {
         return Base64.getEncoder().encodeToString(zipSingleFile(filename, source));
     }
 
-    private static byte[] multipart(String boundary, String field, String filename,
-                                    String mime, byte[] content) {
+    private static HttpRequest.BodyPublisher multipart(String boundary, String field, String filename,
+                                    String mime, Path content) {
         String head = "--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"" + field + "\"; filename=\"" + filename + "\"\r\n"
                 + "Content-Type: " + mime + "\r\n\r\n";
         String tail = "\r\n--" + boundary + "--\r\n";
-        byte[] headBytes = head.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] tailBytes = tail.getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] out = new byte[headBytes.length + content.length + tailBytes.length];
-        System.arraycopy(headBytes, 0, out, 0, headBytes.length);
-        System.arraycopy(content, 0, out, headBytes.length, content.length);
-        System.arraycopy(tailBytes, 0, out, headBytes.length + content.length, tailBytes.length);
-        return out;
+        try {
+            // Streamed from disk: packages can be larger than the free heap.
+            return HttpRequest.BodyPublishers.concat(
+                    HttpRequest.BodyPublishers.ofString(head),
+                    HttpRequest.BodyPublishers.ofFile(content),
+                    HttpRequest.BodyPublishers.ofString(tail));
+        } catch (java.io.FileNotFoundException e) {
+            throw new DomjudgeException("Problem package disappeared before upload", e);
+        }
     }
 
     /** Zip one source file in-memory (DOMjudge problem packages are ZIPs too). */
@@ -256,14 +262,15 @@ public class DomjudgeClient {
         }
     }
 
-    private HttpResponse<String> sendMultipart(String path, String boundary, byte[] body) {
+    private HttpResponse<String> sendMultipart(String path, String boundary,
+                                               HttpRequest.BodyPublisher body) {
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + path))
-                    .timeout(requestTimeout)
+                    .timeout(IMPORT_TIMEOUT)
                     .header("Authorization", authHeader)
                     .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                    .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+                    .POST(body)
                     .build();
             return http.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {

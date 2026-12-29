@@ -40,7 +40,10 @@ Per `judgeTestCases(problem, requested, source, executor)` call:
 1. `mirror.ensure(problem)` → DOMjudge problem id (externalid
    `cj-<problemId>-<hash8>`; hash covers sorted test data + limits so edits
    create a new mirror instead of judging stale data; lookup-first so
-   restarts never duplicate; package built in-memory: `problem.yaml` +
+   restarts never duplicate; suites reach ~70 MB against a ~128 MB heap, so
+   hashing and packaging read one test case at a time and the ZIP goes
+   through a temp file, never memory; the hash is recomputed only when the
+   suite outline or limits change): `problem.yaml` +
    `domjudge-problem.ini` (timelimit/memory from OUR problem) +
    `data/sample|secret` from OUR testcases; secret stays server-side).
    NOTE: the API `id` may differ from the short-name (observed: dashes in

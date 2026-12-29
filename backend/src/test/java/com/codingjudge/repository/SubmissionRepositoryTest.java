@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 
 import java.time.Instant;
 import java.util.List;
@@ -36,6 +37,9 @@ class SubmissionRepositoryTest {
 
     @Autowired
     private SubmissionTestResultRepository submissionTestResultRepository;
+
+    @Autowired
+    private TestEntityManager entityManager;
 
     private User user;
     private Problem problem;
@@ -96,6 +100,30 @@ class SubmissionRepositoryTest {
         assertThat(saved.getStatus()).isEqualTo(SubmissionStatus.PENDING);
         assertThat(saved.getSubmittedAt()).isNotNull();
         assertThat(saved.getJudgedAt()).isNull();
+    }
+
+    @Test
+    void resultSavedAgainstTextFreeStandInLeavesTheTestCaseIntact() {
+        Submission submission = submissionRepository.saveAndFlush(
+                newSubmission(Language.JAVA, SubmissionStatus.JUDGING));
+        entityManager.clear();
+        TestCase standIn = new TestCase();
+        standIn.setId(hiddenCase.getId());
+        standIn.setProblem(problem);
+        SubmissionTestResult result = new SubmissionTestResult();
+        result.setSubmission(submission);
+        result.setTestCase(standIn);
+        result.setStatus(SubmissionStatus.ACCEPTED);
+
+        submissionTestResultRepository.saveAndFlush(result);
+        submission.setStatus(SubmissionStatus.ACCEPTED);
+        submissionRepository.saveAndFlush(submission);
+        entityManager.clear();
+
+        assertThat(submissionTestResultRepository.findBySubmissionId(submission.getId())).hasSize(1);
+        assertThat(testCaseRepository.findById(hiddenCase.getId()).orElseThrow().getExpectedOutput())
+                .isEqualTo("100");
+        assertThat(testCaseRepository.countByProblemId(problem.getId())).isEqualTo(2);
     }
 
     @Test

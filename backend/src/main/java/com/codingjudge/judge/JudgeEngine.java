@@ -81,11 +81,6 @@ public class JudgeEngine {
         return judgeWithTests(submission, submission.getProblem().getTestCases());
     }
 
-    /** Whether the live provider judges whole problems natively (DOMjudge). */
-    public boolean handlesProblemsNatively() {
-        return sandbox.handlesProblemsNatively();
-    }
-
     /**
      * Judges a submission one test case at a time, keeping memory bounded.
      *
@@ -95,15 +90,14 @@ public class JudgeEngine {
      * Verdict folding, row contents and the compilation-error short-circuit
      * match {@link #judge(Submission)} exactly.
      *
-     * <p>Providers that judge whole problems natively (DOMjudge) still take
-     * the whole-list path: they package and hash the entire suite, so the
-     * caller must have the collection initialized (as before). Those run on
-     * self-hosted infrastructure where the suite fits in memory.
+     * <p>Providers that judge whole problems natively (DOMjudge) take the
+     * whole-list path, but with text-free test cases: the verdicts come from
+     * the provider, which reads the suite itself, case by case.
      */
     public Submission judgeStreaming(Submission submission) {
         Problem problem = submission.getProblem();
         if (sandbox.handlesProblemsNatively()) {
-            return judgeWithTests(submission, problem.getTestCases());
+            return judgeWithTests(submission, outlineTestCases(problem));
         }
         Language language = submission.getLanguage();
         LanguageExecutor executor = getExecutor(language);
@@ -159,6 +153,23 @@ public class JudgeEngine {
         }
         submission.setJudgedAt(Instant.now());
         return submission;
+    }
+
+    /**
+     * Detached stand-ins carrying identity and order only. Never add them to
+     * {@link Problem#getTestCases()}: a cascading merge would blank the data.
+     */
+    private List<TestCase> outlineTestCases(Problem problem) {
+        return testCaseRepository.findOutlinesByProblemId(problem.getId()).stream()
+                .map(outline -> {
+                    TestCase testCase = new TestCase();
+                    testCase.setId(outline.id());
+                    testCase.setProblem(problem);
+                    testCase.setSample(outline.sample());
+                    testCase.setSortOrder(outline.sortOrder());
+                    return testCase;
+                })
+                .toList();
     }
 
     private Submission judgeWithTests(Submission submission, List<TestCase> testCases) {

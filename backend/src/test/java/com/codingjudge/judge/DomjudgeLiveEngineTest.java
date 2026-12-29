@@ -59,7 +59,7 @@ class DomjudgeLiveEngineTest {
             return;
         }
         DomjudgeExecutionService provider = new DomjudgeExecutionService(client,
-                new DomjudgeProblemMirror(client, contest), contest, 2000, 300000);
+                new DomjudgeProblemMirror(client, contest, new InMemorySuite()), contest, 2000, 300000);
         testResults = mock(SubmissionTestResultRepository.class);
         engine = new JudgeEngine(provider, new OutputComparator(), testResults,
                 mock(TestCaseRepository.class),

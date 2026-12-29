@@ -76,7 +76,7 @@ class DomjudgeExecutionServiceTest {
         }
 
         @Override
-        public String importProblem(String contest, String zipFilename, byte[] packageZip) {
+        public String importProblem(String contest, String zipFilename, java.nio.file.Path packageZip) {
             return "dom-1";
         }
 
@@ -121,7 +121,7 @@ class DomjudgeExecutionServiceTest {
 
     private DomjudgeExecutionService service(FakeClient client) {
         return new DomjudgeExecutionService(client,
-                new DomjudgeProblemMirror(client, "demo"), "demo", 10, 5000);
+                new DomjudgeProblemMirror(client, "demo", new InMemorySuite()), "demo", 10, 5000);
     }
 
     @Test
@@ -192,7 +192,7 @@ class DomjudgeExecutionServiceTest {
         client.runs = List.of(run(0, "AC", 0.01));
         Problem problem = problem();
         DomjudgeExecutionService service = new DomjudgeExecutionService(client,
-                new DomjudgeProblemMirror(client, "demo"), "demo", 10, 5000, 50);
+                new DomjudgeProblemMirror(client, "demo", new InMemorySuite()), "demo", 10, 5000, 50);
 
         List<ExecutionResult> results = service.judgeTestCases(
                 problem, new ArrayList<>(problem.getTestCases()), "src", mock(CppExecutor.class));
@@ -214,7 +214,7 @@ class DomjudgeExecutionServiceTest {
         client.runs = List.of(run(0, "TLE", 2.0), run(1, "TLE", 2.0), run(2, "TLE", 2.0));
         Problem problem = problem();
         DomjudgeExecutionService service = new DomjudgeExecutionService(client,
-                new DomjudgeProblemMirror(client, "demo"), "demo", 10, 5000, 5000);
+                new DomjudgeProblemMirror(client, "demo", new InMemorySuite()), "demo", 10, 5000, 5000);
 
         List<ExecutionResult> results = service.judgeTestCases(
                 problem, new ArrayList<>(problem.getTestCases()), "src", mock(CppExecutor.class));
@@ -232,7 +232,7 @@ class DomjudgeExecutionServiceTest {
             }
         };
         DomjudgeExecutionService service = new DomjudgeExecutionService(broken,
-                new DomjudgeProblemMirror(broken, "demo"), "demo", 10, 5000);
+                new DomjudgeProblemMirror(broken, "demo", new InMemorySuite()), "demo", 10, 5000);
         Problem problem = problem();
 
         List<ExecutionResult> results = service.judgeTestCases(

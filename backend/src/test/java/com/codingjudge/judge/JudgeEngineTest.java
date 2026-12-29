@@ -10,6 +10,7 @@ import com.codingjudge.model.entity.TestCase;
 import com.codingjudge.model.enums.Language;
 import com.codingjudge.model.enums.SubmissionStatus;
 import com.codingjudge.repository.SubmissionTestResultRepository;
+import com.codingjudge.repository.TestCaseOutline;
 import com.codingjudge.repository.TestCaseRepository;
 import com.codingjudge.repository.TestCaseRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -319,11 +320,15 @@ class JudgeEngineTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void judgeStreaming_nativeProviderJudgesWholeProblem() {
         TestCase sample = caseWith(1L, "in-a", "out:in-a", true);
         TestCase hidden = caseWith(2L, "in-b", "out:in-b", false);
         Submission target = freshSubmission(sample, hidden);
         when(sandbox.handlesProblemsNatively()).thenReturn(true);
+        when(testCaseRepository.findOutlinesByProblemId(any())).thenReturn(List.of(
+                new TestCaseOutline(1L, true, 0, 4, 8),
+                new TestCaseOutline(2L, false, 1, 4, 8)));
         when(sandbox.judgeTestCases(any(), anyList(), anyString(), any())).thenReturn(List.of(
                 ExecutionResult.providerVerdict(SubmissionStatus.ACCEPTED, 5, 100),
                 ExecutionResult.providerVerdict(SubmissionStatus.ACCEPTED, 6, 100)));
@@ -331,8 +336,14 @@ class JudgeEngineTest {
         Submission result = judgeEngine.judgeStreaming(target);
 
         assertThat(result.getStatus()).isEqualTo(SubmissionStatus.ACCEPTED);
-        verify(sandbox).judgeTestCases(eq(target.getProblem()), eq(List.of(sample, hidden)),
+        ArgumentCaptor<List<TestCase>> judged = ArgumentCaptor.forClass(List.class);
+        verify(sandbox).judgeTestCases(eq(target.getProblem()), judged.capture(),
                 anyString(), any());
+        assertThat(judged.getValue()).extracting(TestCase::getId).containsExactly(1L, 2L);
+        // Text must never be loaded here: big suites do not fit in the heap.
+        assertThat(judged.getValue()).allMatch(t -> t.getInputData() == null
+                && t.getExpectedOutput() == null);
+        assertThat(target.getProblem().getTestCases()).containsExactly(sample, hidden);
         verify(testResultRepository, times(2)).save(any(SubmissionTestResult.class));
         verify(testCaseRepository, never()).findIdsByProblemIdOrderBySortOrderAsc(any());
     }

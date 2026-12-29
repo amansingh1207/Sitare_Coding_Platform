@@ -1,8 +1,10 @@
 package com.codingjudge.judge;
 
+import com.codingjudge.repository.TestCaseRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -25,6 +27,9 @@ import static org.assertj.core.api.Assertions.assertThat;
         "domjudge.password=secret"
 })
 class DomjudgeProviderWiringTest {
+
+    @MockBean
+    private TestCaseRepository testCaseRepository;
 
     @Autowired
     private CodeExecutionService executionService;

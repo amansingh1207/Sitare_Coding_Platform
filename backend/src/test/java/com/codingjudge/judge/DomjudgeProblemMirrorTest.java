@@ -3,9 +3,15 @@ package com.codingjudge.judge;
 import com.codingjudge.model.entity.Problem;
 import com.codingjudge.model.entity.TestCase;
 import com.codingjudge.model.enums.Difficulty;
+import com.codingjudge.repository.TestCaseOutline;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -26,6 +32,8 @@ class DomjudgeProblemMirrorTest {
         final List<DomjudgeClient.ProblemInfo> known = new ArrayList<>();
         final AtomicInteger imports = new AtomicInteger();
         volatile String lastZipFilename;
+        volatile Path lastPackage;
+        volatile boolean packageExistedDuringUpload;
 
         FakeClient() {
             super("http://domjudge.invalid", "u", "p");
@@ -37,7 +45,9 @@ class DomjudgeProblemMirrorTest {
         }
 
         @Override
-        public String importProblem(String contest, String zipFilename, byte[] packageZip) {
+        public String importProblem(String contest, String zipFilename, Path packageZip) {
+            lastPackage = packageZip;
+            packageExistedDuringUpload = Files.isRegularFile(packageZip);
             imports.incrementAndGet();
             lastZipFilename = zipFilename;
             return "imported-" + imports.get();
@@ -76,9 +86,108 @@ class DomjudgeProblemMirrorTest {
         return testCase;
     }
 
+    private static String contentHash(Problem problem) {
+        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(null, "demo", new InMemorySuite());
+        return mirror.contentHash(problem, mirror.orderedCases(problem));
+    }
+
+    private static String ensure(DomjudgeProblemMirror mirror, Problem problem) {
+        return mirror.ensure(problem, mirror.orderedCases(problem));
+    }
+
+    @Test
+    void contentHashMatchesTheNamesOfExistingMirrors() throws Exception {
+        // Mirrors already live in DOMjudge are found by this hash, so its input
+        // bytes are frozen. The long cases straddle the chunk boundary with
+        // multi-byte characters and a surrogate pair.
+        Problem problem = problem(3L, 1, 1);
+        String longText = "\u2264".repeat(8191) + "\uD83D\uDE00" + "x".repeat(9000);
+        problem.addTestCase(testCase(300L, longText, "a".repeat(20_000), false, 9));
+        problem.addTestCase(testCase(301L, "", "0\n", true, 10));
+
+        String canonical = "2000|256|"
+                + "3 4\0" + "7\0true\n"
+                + "\0" + "0\n\0true\n"
+                + "1 1\0" + "2\0false\n"
+                + longText + "\0" + "a".repeat(20_000) + "\0false\n";
+        byte[] sha = MessageDigest.getInstance("SHA-1")
+                .digest(canonical.getBytes(StandardCharsets.UTF_8));
+        String expected = String.format("%02x%02x%02x%02x", sha[0], sha[1], sha[2], sha[3]);
+
+        assertThat(contentHash(problem)).isEqualTo(expected);
+    }
+
+    @Test
+    void repeatSubmissionsDoNotReadTestDataAgain() {
+        FakeClient client = new FakeClient();
+        InMemorySuite suite = new InMemorySuite();
+        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(client, "demo", suite);
+        Problem problem = problem(5L, 1, 2);
+        ensure(mirror, problem);
+        int reads = suite.contentReads;
+
+        ensure(mirror, problem);
+
+        assertThat(suite.contentReads).isEqualTo(reads);
+        assertThat(client.imports.get()).isEqualTo(1);
+    }
+
+    @Test
+    void editedSuiteOrLimitsAreMirroredAgain() {
+        FakeClient client = new FakeClient();
+        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(client, "demo", new InMemorySuite());
+        Problem problem = problem(5L, 1, 1);
+        ensure(mirror, problem);
+
+        problem.addTestCase(testCase(400L, "9 9", "18", false, 7));
+        ensure(mirror, problem);
+        problem.setTimeLimitMs(3000);
+        ensure(mirror, problem);
+
+        assertThat(client.imports.get()).isEqualTo(3);
+    }
+
+    @Test
+    void temporaryPackageExistsForUploadAndIsDeletedAfter() {
+        FakeClient client = new FakeClient();
+        ensure(new DomjudgeProblemMirror(client, "demo", new InMemorySuite()), problem(5L, 1, 1));
+
+        assertThat(client.packageExistedDuringUpload).isTrue();
+        assertThat(client.lastPackage).doesNotExist();
+    }
+
+    @Test
+    void concurrentFirstSubmissionsImportOnce() throws Exception {
+        FakeClient client = new FakeClient() {
+            @Override
+            public String importProblem(String contest, String zipFilename, Path packageZip) {
+                try {
+                    Thread.sleep(100);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return super.importProblem(contest, zipFilename, packageZip);
+            }
+        };
+        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(client, "demo", new InMemorySuite());
+        Problem problem = problem(5L, 1, 1);
+        Thread first = new Thread(() -> ensure(mirror, problem));
+        Thread second = new Thread(() -> ensure(mirror, problem));
+        first.start();
+        second.start();
+        first.join();
+        second.join();
+
+        assertThat(client.imports.get()).isEqualTo(1);
+    }
+
     @Test
     void packageContainsSamplesSecretsAndMetadata() throws Exception {
-        byte[] zip = DomjudgeProblemMirror.buildPackage(problem(3L, 1, 2), "cj-3-ab12cd34");
+        Problem problem = problem(3L, 1, 2);
+        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(null, "demo", new InMemorySuite());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        mirror.writePackage(problem, mirror.orderedCases(problem), "cj-3-ab12cd34", out);
+        byte[] zip = out.toByteArray();
 
         Set<String> names = new HashSet<>();
         String ini = null;
@@ -102,24 +211,24 @@ class DomjudgeProblemMirrorTest {
 
     @Test
     void contentHashChangesWhenTestDataChanges() {
-        String before = DomjudgeProblemMirror.contentHash(problem(3L, 1, 2));
+        String before = contentHash(problem(3L, 1, 2));
         Problem edited = problem(3L, 1, 2);
         edited.getTestCases().get(0).setExpectedOutput("8");
 
-        assertThat(DomjudgeProblemMirror.contentHash(edited)).isNotEqualTo(before);
+        assertThat(contentHash(edited)).isNotEqualTo(before);
     }
 
     @Test
     void lookupHitSkipsImport() {
         FakeClient client = new FakeClient();
-        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(client, "demo");
+        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(client, "demo", new InMemorySuite());
         Problem problem = problem(3L, 1, 1);
-        mirror.ensure(problem);
-        client.known.add(new DomjudgeClient.ProblemInfo("dom-9", "cj-3-" + DomjudgeProblemMirror.contentHash(problem), "x"));
+        ensure(mirror, problem);
+        client.known.add(new DomjudgeClient.ProblemInfo("dom-9", "cj-3-" + contentHash(problem), "x"));
         int importsBefore = client.imports.get();
 
-        DomjudgeProblemMirror fresh = new DomjudgeProblemMirror(client, "demo");
-        assertThat(fresh.ensure(problem)).isEqualTo("dom-9");
+        DomjudgeProblemMirror fresh = new DomjudgeProblemMirror(client, "demo", new InMemorySuite());
+        assertThat(ensure(fresh, problem)).isEqualTo("dom-9");
         assertThat(client.imports.get()).isEqualTo(importsBefore);
     }
 
@@ -134,11 +243,11 @@ class DomjudgeProblemMirrorTest {
                 return super.listProblems(contest);
             }
         };
-        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(client, "demo");
+        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(client, "demo", new InMemorySuite());
         Problem problem = problem(5L, 1, 0);
 
-        String first = mirror.ensure(problem);
-        String second = mirror.ensure(problem);
+        String first = ensure(mirror, problem);
+        String second = ensure(mirror, problem);
 
         assertThat(second).isEqualTo(first);
         assertThat(client.imports.get()).isEqualTo(1);
@@ -146,9 +255,10 @@ class DomjudgeProblemMirrorTest {
 
     @Test
     void orderedCasesPutsSamplesFirst() {
-        List<TestCase> ordered = DomjudgeProblemMirror.orderedCases(problem(9L, 2, 2));
+        List<TestCaseOutline> ordered = new DomjudgeProblemMirror(null, "demo", new InMemorySuite())
+                .orderedCases(problem(9L, 2, 2));
 
-        assertThat(ordered).extracting(TestCase::getSample)
+        assertThat(ordered).extracting(TestCaseOutline::sample)
                 .containsExactly(true, true, false, false);
     }
 
@@ -158,12 +268,12 @@ class DomjudgeProblemMirrorTest {
         // a fixed name collides on the second import. The mirror must send
         // the short-name as the filename (verified live).
         FakeClient client = new FakeClient();
-        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(client, "demo");
+        DomjudgeProblemMirror mirror = new DomjudgeProblemMirror(client, "demo", new InMemorySuite());
         Problem problem = problem(3L, 1, 1);
 
-        mirror.ensure(problem);
+        ensure(mirror, problem);
 
-        String expected = "cj-3-" + DomjudgeProblemMirror.contentHash(problem) + ".zip";
+        String expected = "cj-3-" + contentHash(problem) + ".zip";
         assertThat(client.lastZipFilename).isEqualTo(expected);
     }
 }
