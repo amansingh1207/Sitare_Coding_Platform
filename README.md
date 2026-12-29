@@ -32,6 +32,7 @@ It is deliberately a practice tool: no live contests, rankings or scoring.
 
 - Problem library with search, week and difficulty filters, and solved progress
 - Browser editor with syntax highlighting for Java, C++ and Python, plus file upload
+- Two ways to code: write the **full program**, or on supported problems **only the function**, with the input/output code provided
 - **Run** against the visible samples, or against your own custom input
 - **Submit** against the full suite, with queue position shown while waiting
 - Submission history with source code, runtime and memory
@@ -49,6 +50,7 @@ It is deliberately a practice tool: no live contests, rankings or scoring.
 - **A job queue without a broker.** PostgreSQL holds the queue. A small worker pool claims each submission with one atomic `UPDATE`, so it is judged once, and jobs interrupted by a restart are put back in the queue.
 - **Swappable judges.** Docker, Judge0 and DOMjudge sit behind one `CodeExecutionService` interface. Production moved from local Docker to DOMjudge through configuration, because Render does not offer a Docker daemon.
 - **Judging 70 MB test suites in a small heap.** Large suites used to run a 512 MB server out of memory. The backend now reads one test case at a time, builds the package on disk and streams the upload. The ten affected problems all judge correctly on the live site.
+- **One function description, three languages.** Function-only mode generates the starter and input/output code for Java, C++ and Python from one small JSON file. The judge still receives an ordinary full program, so [nothing in the judge had to change](docs/FUNCTION_MODE.md).
 - **Hidden tests stay hidden.** No API response contains hidden inputs or expected outputs, and *Run* never loads them.
 
 ## Architecture
@@ -127,8 +129,8 @@ The dev server also uses http://localhost:3000. The backend reads `DB_PASSWORD`,
 ## Tests
 
 ```bash
-cd backend && mvn test                              # 257 tests
-cd frontend && npm test -- --run && npm run type-check   # 109 tests
+cd backend && mvn test                              # 285 tests
+cd frontend && npm test -- --run && npm run type-check   # 114 tests
 ```
 
 The backend suite needs no Docker daemon: a stub stands in for the sandbox, so every verdict path can be tested. The real judges are checked separately; results are in [JUDGE_DESIGN.md](docs/JUDGE_DESIGN.md) and [DOMJUDGE_AWS.md](docs/DOMJUDGE_AWS.md). On 29 December 2026 a correct solution was accepted for all 36 problems on the live site, across the three languages.
@@ -147,6 +149,7 @@ The backend suite needs no Docker daemon: a stub stands in for the sandbox, so e
 | [PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) | Requirements and scope |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, submission flow, deployment |
 | [API_SPEC.md](docs/API_SPEC.md) | REST endpoints |
+| [FUNCTION_MODE.md](docs/FUNCTION_MODE.md) | Function-only mode and its `function.json` format |
 | [DATABASE.md](docs/DATABASE.md) | Schema and migrations |
 | [JUDGE_DESIGN.md](docs/JUDGE_DESIGN.md) | Docker judge and verdict rules |
 | [DOMJUDGE_DESIGN.md](docs/DOMJUDGE_DESIGN.md) | DOMjudge integration |

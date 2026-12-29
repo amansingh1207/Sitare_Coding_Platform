@@ -52,6 +52,7 @@ coding-judge/
 │   ├── DATABASE.md            # Database schema design
 │   ├── API_SPEC.md            # REST API specification
 │   ├── JUDGE_DESIGN.md        # Judge engine design
+│   ├── FUNCTION_MODE.md       # Function-only mode and function.json format
 │   ├── DOMJUDGE_DESIGN.md     # DOMjudge integration (production judge)
 │   ├── SECURITY.md            # Security requirements
 │   └── DEVELOPMENT_PLAN.md    # Phased implementation plan

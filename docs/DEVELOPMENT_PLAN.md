@@ -467,6 +467,7 @@ Work done once the fifteen phases were complete:
 | Custom-input runs | [API_SPEC.md](API_SPEC.md) section 4.2 |
 | Email verification and password reset | [API_SPEC.md](API_SPEC.md) section 2.4 |
 | Professor admin page and ZIP import | [API_SPEC.md](API_SPEC.md) section 6 |
+| Function-only mode | [FUNCTION_MODE.md](FUNCTION_MODE.md) |
 | Per-user cooldowns | [SECURITY.md](SECURITY.md) section 4.4 |
 | Streaming large test suites to DOMjudge | [DOMJUDGE_DESIGN.md](DOMJUDGE_DESIGN.md) section 3 |
 

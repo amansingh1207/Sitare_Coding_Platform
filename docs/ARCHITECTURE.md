@@ -156,6 +156,7 @@ backend/src/main/java/com/codingjudge/
 │   └── RateLimiter            # per-user cooldowns
 ├── repository/    # Spring Data repositories and text-free test case projections
 ├── model/         # entity/, dto/, enums/
+├── template/      # Function-only mode: starter and I/O code from a function spec
 ├── security/      # JWT provider and filter, UserDetailsService
 ├── judge/
 │   ├── JudgeEngine            # verdict rules, shared by run and submit

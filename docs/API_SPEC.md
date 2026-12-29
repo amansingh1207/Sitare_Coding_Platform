@@ -573,12 +573,13 @@ These need the `PROFESSOR` role.
 
 **Import fields:** `file` and `weekLabel` are required. `defaultTimeLimitMs` (2000), `defaultMemoryLimitMb` (256) and `defaultDifficulty` (`MEDIUM`) are optional.
 
-**ZIP layout:** one folder per problem. A problem whose slug already exists is skipped and reported.
+**ZIP layout:** one folder per problem. A problem whose slug already exists is skipped and reported, but its `function.json` is still applied.
 
 ```
 contest/
   a-first-problem/
     statement.html
+    function.json       (optional, see FUNCTION_MODE.md)
     tests/sample/1.in   tests/sample/1.ans
     tests/secret/1.in   tests/secret/1.ans
 ```

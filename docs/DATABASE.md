@@ -272,6 +272,7 @@ Current migrations:
 - `V6__add_email_verified_to_users.sql`
 - `V7__add_submissions_queue_index.sql`
 - `V8__add_users_last_seen_at.sql`
+- `V9__add_function_spec_to_problems.sql`
 
 ---
 
